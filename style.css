@@ -1,0 +1,3044 @@
+/**
+ * XHS Layout — 小红书版式
+ * v0.1：顶栏 + 首页信息流 + 输入区（仅移动端生效）
+ */
+
+:root {
+    --xhs-red: #ff2442;
+    --xhs-red-soft: #ff5c76;
+    --xhs-ink: #1f1f1f;
+    --xhs-sub: #8a8a8a;
+    --xhs-line: #ededed;
+    --xhs-bg: #f7f7f7;
+    --xhs-card-bg: #ffffff;
+}
+
+/* ---------- 原生顶栏 / 抽屉入口 ---------- */
+
+body.xhs.xhs-home #top-settings-holder {
+    /* 首页时原生图标层不可见，但仍占位；必须让点击穿透，否则会吞掉顶栏点击 */
+    pointer-events: none;
+}
+
+body.xhs.xhs-home #top-settings-holder .drawer-content {
+    pointer-events: auto;
+}
+
+/* 只隐藏图标，保留 .drawer-content 的挂载点，drawer 仍可被程序化打开。
+   仅在首页隐藏：进入对话后要还原原生顶栏，否则用户没有入口打开任何面板。 */
+body.xhs.xhs-home #top-settings-holder .drawer-toggle {
+    display: none !important;
+}
+
+body.xhs.xhs-home #top-bar {
+    background: #fff;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--xhs-line);
+}
+
+body.xhs.xhs-home {
+    /* 顶栏加高到 46px：原生 28px 太窄，44px 是拇指舒适区，也让标题更接近设计稿 */
+    --topBarBlockSize: 46px;
+}
+
+body.xhs-home #top-bar {
+    height: var(--topBarBlockSize);
+}
+
+/* 原生可能给 #sheld 写死 top，这里强制对齐到新的顶栏高度，否则内容会钻到栏下面 */
+body.xhs.xhs-home #sheld {
+    top: var(--topBarBlockSize) !important;
+    height: calc(100dvh - var(--topBarBlockSize)) !important;
+    max-height: calc(100dvh - var(--topBarBlockSize)) !important;
+}
+
+#xhs-topbar {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding: 0 10px;
+    background: #fff;
+    z-index: 2;
+    border-bottom: 1px solid #f6f6f6;
+}
+
+body.xhs-home #xhs-topbar {
+    display: flex;
+}
+
+#xhs-topbar .xhs-bar-button {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 100%;
+    border: 0;
+    background: none;
+    color: var(--xhs-ink);
+    font-size: 18px;
+    border-radius: 0;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+#xhs-topbar .xhs-bar-button:active {
+    background: #f2f2f2;
+}
+
+#xhs-topbar .xhs-tabs {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 22px;
+}
+
+#xhs-topbar .xhs-tab {
+    position: relative;
+    border: 0;
+    background: none;
+    padding: 6px 2px;
+    font-size: 17px;
+    color: #9a9a9a;
+    cursor: pointer;
+    font-weight: 400;
+    letter-spacing: .5px;
+}
+
+#xhs-topbar .xhs-tab.is-active {
+    color: #1f1f1f;
+    font-weight: 500;
+}
+
+/* 地点栏选中城市后直接显示城市名 */
+#xhs-topbar .xhs-tab.is-city {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#xhs-topbar .xhs-tab.is-active::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--xhs-red);
+}
+
+#xhs-topbar .xhs-tab.is-disabled {
+    opacity: .45;
+}
+
+#xhs-topbar .xhs-search {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    background: #fff;
+}
+
+#xhs-topbar.is-searching .xhs-search {
+    display: flex;
+}
+
+#xhs-topbar.is-searching .xhs-tabs {
+    visibility: hidden;
+}
+
+#xhs-topbar .xhs-search input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: var(--xhs-bg);
+    border-radius: 18px;
+    padding: 7px 14px;
+    font-size: 14px;
+    color: var(--xhs-ink);
+}
+
+#xhs-topbar .xhs-search-cancel {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    color: #333;
+    font-size: 14px;
+    padding: 6px 2px;
+    cursor: pointer;
+}
+
+/* ---------- 首页 overlay ---------- */
+
+#xhs-app {
+    display: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    min-height: 0;
+    flex-direction: column;
+    background: #fff;
+    overflow: hidden;
+}
+
+body.xhs-home #xhs-app {
+    display: flex;
+}
+
+/* 首页时让原生消息流让位；欢迎面板仍在 DOM 里，只做隐藏 */
+body.xhs-home #chat {
+    display: none !important;
+}
+
+#xhs-app .xhs-scroll {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px 8px 12px;
+}
+
+/* ---------- 作者行 ---------- */
+
+#xhs-app .xhs-authors {
+    display: flex;
+    gap: 14px;
+    padding: 6px 2px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#xhs-app .xhs-authors::-webkit-scrollbar {
+    display: none;
+}
+
+#xhs-app .xhs-author {
+    flex: 0 0 auto;
+    width: 58px;
+    border: 0;
+    background: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+#xhs-app .xhs-author-ring {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    padding: 2px;
+    box-sizing: border-box;
+    border: 2px solid transparent;
+    display: block;
+}
+
+#xhs-app .xhs-author.is-active .xhs-author-ring {
+    border-color: var(--xhs-red);
+}
+
+#xhs-app .xhs-author-ring img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #ececec;
+    display: block;
+}
+
+#xhs-app .xhs-author-name {
+    font-size: 11px;
+    color: var(--xhs-sub);
+    max-width: 58px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#xhs-app .xhs-chips {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 2px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#xhs-app .xhs-chips::-webkit-scrollbar {
+    display: none;
+}
+
+#xhs-app .xhs-chip {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    padding: 2px 0;
+    font-size: 13px;
+    font-weight: 400;
+    color: #8f8f8f;
+    cursor: pointer;
+    letter-spacing: .2px;
+}
+
+#xhs-app .xhs-chip.is-active {
+    color: #1f1f1f;
+    font-weight: 600;
+}
+
+#xhs-app .xhs-chip-empty {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: #b3b3b3;
+}
+
+#xhs-app .xhs-chip-more {
+    position: sticky;
+    right: 0;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 22px;
+    border: 0;
+    background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff 45%);
+    color: #9a9a9a;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    cursor: pointer;
+    margin-left: auto;
+    padding-left: 8px;
+}
+
+/* ---------- 瀑布流 ---------- */
+
+#xhs-app .xhs-grid {
+    column-count: 2;
+    column-gap: 6px;
+}
+
+#xhs-app .xhs-card {
+    break-inside: avoid;
+    margin: 0 0 8px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity .12s ease;
+}
+
+#xhs-app .xhs-card:active {
+    opacity: .7;
+}
+
+#xhs-app .xhs-cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: var(--xhs-ratio, 3 / 4);
+    max-height: 252px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #ededed;
+}
+
+#xhs-app .xhs-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+#xhs-app .xhs-cover img.is-broken {
+    opacity: 0;
+}
+
+#xhs-app .xhs-cover-fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 32px;
+    font-weight: 700;
+    color: #b9b9b9;
+    background: linear-gradient(150deg, #f2f2f2, #e4e4e4);
+}
+
+#xhs-app .xhs-cover:has(img:not(.is-broken)) .xhs-cover-fallback {
+    display: none;
+}
+
+#xhs-app .xhs-body {
+    padding: 5px 2px 0;
+}
+
+#xhs-app .xhs-title {
+    display: block;
+    width: 100%;
+    border: 0;
+    background: none;
+    padding: 0;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--xhs-ink);
+    cursor: pointer;
+}
+
+#xhs-app .xhs-title span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+#xhs-app .xhs-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+#xhs-app .xhs-mini-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #ececec;
+    flex: 0 0 auto;
+}
+
+#xhs-app .xhs-who {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+#xhs-app .xhs-who-name {
+    font-size: 11px;
+    color: var(--xhs-sub);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#xhs-app .xhs-who-time {
+    font-size: 9px;
+    color: #b5b5b5;
+}
+
+#xhs-app .xhs-fav {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    background: none;
+    color: #c9c9c9;
+    font-size: 15px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    border-radius: 50%;
+}
+
+#xhs-app .xhs-fav.is-fav {
+    color: var(--xhs-red);
+}
+
+#xhs-app .xhs-fav:active {
+    background: #f6f6f6;
+}
+
+/* ---------- 空状态 ---------- */
+
+#xhs-app .xhs-empty {
+    column-span: all;
+    padding: 56px 18px;
+    text-align: center;
+    color: var(--xhs-sub);
+}
+
+#xhs-app .xhs-empty > i {
+    font-size: 30px;
+    color: #d8d8d8;
+}
+
+#xhs-app .xhs-empty p {
+    margin: 12px 0 4px;
+    font-size: 14px;
+    color: var(--xhs-ink);
+}
+
+#xhs-app .xhs-empty small {
+    font-size: 12px;
+    color: var(--xhs-sub);
+}
+
+#xhs-app .xhs-empty-action {
+    display: block;
+    width: fit-content;
+    margin: 14px auto 0;
+    border: 1px solid var(--xhs-red);
+    background: none;
+    color: var(--xhs-red);
+    border-radius: 16px;
+    padding: 6px 18px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* ---------- 输入区 ---------- */
+
+body.xhs #send_form {
+    display: block;
+    position: relative;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--xhs-bg) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 2px 10px max(env(safe-area-inset-bottom), 8px);
+}
+
+/* 原生 placeholder 现在就是唯一可见的文案 */
+
+body.xhs #nonQRFormItems {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+    column-gap: 6px;
+}
+
+/* 输入框独占第一行，按钮落到第二行 */
+body.xhs #send_textarea {
+    order: 1;
+    flex: 0 0 100%;
+    width: 100% !important;
+    min-height: 38px;
+    max-height: 96px;
+    border: 0 !important;
+    border-radius: 18px !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    margin: 4px 0 2px;
+    padding: 9px 14px;
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--xhs-ink);
+    resize: none;
+}
+
+body.xhs #leftSendForm {
+    order: 2;
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 14px;
+}
+
+body.xhs #rightSendForm {
+    order: 3;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* 三线菜单 → 表情；魔杖菜单 → 加号 */
+body.xhs #options_button,
+body.xhs #extensionsMenuButton {
+    width: 30px;
+    height: 30px;
+    line-height: 30px;
+    color: #6b6b6b;
+    font-size: 19px;
+    border-radius: 50%;
+    text-align: center;
+}
+
+body.xhs #options_button::before {
+    content: "\f118" !important;
+}
+
+body.xhs #extensionsMenuButton::before {
+    content: "\f067" !important;
+}
+
+/* 纸飞机 → 文字「发送」 */
+body.xhs #send_but {
+    font-family: inherit !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 64px;
+    padding: 6px 18px !important;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 16px;
+    background: var(--xhs-red) !important;
+    color: #fff !important;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: .5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    opacity: .55;
+}
+
+body.xhs #send_but::before {
+    content: "发送" !important;
+    font-family: inherit !important;
+}
+
+body.xhs #send_but:not(.displayNone) {
+    opacity: 1;
+}
+
+/* ---------- 输入区两个弹层：三线菜单（#options）/ 魔杖菜单（#extensionsMenu） ---------- */
+
+@media (max-width: 768px) {
+
+    body.xhs #options,
+    body.xhs #extensionsMenu {
+        background: #fff !important;
+        border: 0 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, .16) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        padding: 6px !important;
+        width: max-content !important;
+        min-width: 168px;
+        max-width: calc(100vw - 20px);
+        max-height: 72dvh;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+
+    body.xhs #options::-webkit-scrollbar,
+    body.xhs #extensionsMenu::-webkit-scrollbar {
+        display: none;
+    }
+
+    body.xhs #options .options-content {
+        background: none !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        width: 100%;
+    }
+
+    body.xhs #options .options-content a,
+    body.xhs #extensionsMenu .extension_container > div,
+    body.xhs #extensionsMenu > div:not(.extension_container) {
+        display: flex !important;
+        align-items: center !important;
+        gap: 10px;
+        width: 100% !important;
+        min-width: 0;
+        height: 34px;
+        padding: 0 10px !important;
+        border: 0 !important;
+        border-radius: 8px !important;
+        background: none !important;
+        color: #1f1f1f !important;
+        font-size: 13px !important;
+        line-height: 1 !important;
+        text-decoration: none !important;
+        box-sizing: border-box;
+        opacity: 1 !important;
+        white-space: nowrap;
+    }
+
+    /* 原生藏起来的条目（重复的「关闭聊天」、切换面板）别被我们的 display:flex 带出来 */
+    body.xhs #options .options-content a.displayNone {
+        display: none !important;
+    }
+
+    body.xhs #options .options-content a:active,
+    body.xhs #extensionsMenu .extension_container > div:active,
+    body.xhs #extensionsMenu > div:not(.extension_container):active {
+        background: #f5f5f5 !important;
+    }
+
+    body.xhs #options .options-content a > i,
+    body.xhs #options .options-content a > div:first-child,
+    body.xhs #extensionsMenu .extensionsMenuExtensionButton {
+        flex: 0 0 auto;
+        width: 16px !important;
+        height: 16px !important;
+        font-size: 13px !important;
+        line-height: 16px !important;
+        color: #6b6b6b !important;
+        pointer-events: none;
+    }
+
+    body.xhs #extensionsMenu .extension_container {
+        display: block;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+    }
+
+    body.xhs #options .options-content hr {
+        margin: 4px 12px !important;
+        padding: 0 !important;
+        height: 0 !important;
+        border: 0 !important;
+        border-top: 1px solid #f0f0f0 !important;
+    }
+}
+
+/* 首页没有输入内容时原生会隐藏发送键，设计稿要求常显 */
+body.xhs-home #send_but.displayNone {
+    display: flex !important;
+}
+
+/* ---------- 弹出面板（角色选择 / 地点） ---------- */
+
+#xhs-app .xhs-sheet {
+    position: absolute;
+    inset: 0;
+    display: none;
+    z-index: 60;
+}
+
+#xhs-app .xhs-sheet.is-open {
+    display: block;
+}
+
+#xhs-app .xhs-sheet-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, .32);
+}
+
+#xhs-app .xhs-sheet-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 80%;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, .14);
+    animation: xhs-sheet-up .18s ease-out;
+}
+
+@keyframes xhs-sheet-up {
+    from { transform: translateY(14px); opacity: .6; }
+    to { transform: none; opacity: 1; }
+}
+
+#xhs-app .xhs-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid #f2f2f2;
+}
+
+#xhs-app .xhs-sheet-head strong {
+    flex: 1 1 auto;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f1f1f;
+}
+
+#xhs-app .xhs-sheet-link {
+    border: 0;
+    background: #f5f5f5;
+    color: #444;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+}
+
+#xhs-app .xhs-sheet-close {
+    border: 0;
+    background: none;
+    color: #888;
+    font-size: 15px;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+}
+
+#xhs-app .xhs-sheet-body {
+    overflow-y: auto;
+    padding: 6px 16px calc(20px + env(safe-area-inset-bottom));
+}
+
+#xhs-app .xhs-sheet-title {
+    font-size: 13px;
+    margin: 14px 0 10px;
+    color: #1f1f1f;
+    font-weight: 600;
+}
+
+#xhs-app .xhs-sheet-title small {
+    font-weight: 400;
+    color: #a0a0a0;
+    font-size: 11px;
+    margin-left: 8px;
+}
+
+#xhs-app .xhs-pillgrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#xhs-app .xhs-pill {
+    border: 1px solid #ececec;
+    background: #fafafa;
+    border-radius: 10px;
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: #333;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+#xhs-app .xhs-pill.is-active {
+    border-color: var(--xhs-red);
+    color: var(--xhs-red);
+    background: #fff5f6;
+}
+
+#xhs-app .xhs-pill-main {
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 13px;
+    padding: 0 2px;
+    flex: 1 1 auto;
+    text-align: left;
+    cursor: pointer;
+}
+
+#xhs-app .xhs-pill-x {
+    border: 0;
+    background: none;
+    color: inherit;
+    opacity: .6;
+    padding: 0 2px;
+    cursor: pointer;
+}
+
+#xhs-app .xhs-pill-add {
+    justify-content: flex-start;
+    color: #555;
+}
+
+#xhs-app .xhs-pill-add i {
+    color: #aaa;
+    font-size: 11px;
+}
+
+#xhs-app .xhs-pill-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #a5a5a5;
+    font-size: 12px;
+    padding: 16px 0;
+    margin: 0;
+}
+
+#xhs-app .xhs-pill-main small {
+    margin-left: 4px;
+    color: #b0b0b0;
+    font-size: 11px;
+}
+
+/* 封面上的地点角标 */
+#xhs-app .xhs-cover-place {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: calc(100% - 12px);
+    padding: 2px 7px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, .45);
+    color: #fff;
+    font-size: 10px;
+    line-height: 1.5;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#xhs-app .xhs-cover-place i {
+    font-size: 9px;
+    opacity: .85;
+}
+
+/* 添加地点 */
+#xhs-app .xhs-place-add {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0 4px;
+}
+
+#xhs-app .xhs-place-add input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 1px solid #ececec;
+    background: #fafafa;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+    color: #1f1f1f;
+    outline: none;
+}
+
+#xhs-app .xhs-place-add input:focus {
+    border-color: #ffd0d6;
+    background: #fff;
+}
+
+#xhs-app .xhs-place-add button {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 0;
+    border-radius: 12px;
+    padding: 0 16px;
+    background: linear-gradient(135deg, #ff5f78, var(--xhs-red));
+    color: #fff;
+    font-size: 13px;
+    letter-spacing: .5px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(255, 36, 66, .28);
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+
+#xhs-app .xhs-place-add button i {
+    font-size: 11px;
+}
+
+#xhs-app .xhs-place-add button:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 6px rgba(255, 36, 66, .22);
+}
+
+/* 渲染上限 */
+#xhs-app .xhs-limits {
+    display: grid;
+    gap: 8px;
+}
+
+#xhs-app .xhs-limit {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #f0f0f0;
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+
+#xhs-app .xhs-limit span {
+    flex: 1 1 auto;
+    font-size: 13px;
+    color: #333;
+}
+
+#xhs-app .xhs-limit b {
+    min-width: 28px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: #1f1f1f;
+}
+
+#xhs-app .xhs-limit input {
+    width: 52px;
+    height: 30px;
+    text-align: center;
+    border: 1px solid #ececec;
+    border-radius: 8px;
+    background: #fafafa;
+    font-size: 14px;
+    color: #1f1f1f;
+    outline: none;
+    -moz-appearance: textfield;
+}
+
+#xhs-app .xhs-limit input::-webkit-outer-spin-button,
+#xhs-app .xhs-limit input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+#xhs-app .xhs-limit input:focus {
+    border-color: #ffd0d6;
+    background: #fff;
+}
+
+#xhs-app .xhs-limit button {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #ececec;
+    border-radius: 8px;
+    background: #fff;
+    color: #555;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#xhs-app .xhs-limit button:active {
+    background: #f6f6f6;
+}
+
+#xhs-app .xhs-sheet-note {
+    margin: 14px 0 0;
+    font-size: 11px;
+    color: #b0b0b0;
+    text-align: center;
+}
+
+/* ---------- 聊天详情：常驻顶栏 ---------- */
+
+body.xhs.xhs-chat {
+    --topBarBlockSize: 46px;
+}
+
+body.xhs.xhs-chat #top-bar {
+    height: var(--topBarBlockSize);
+    background: #fff;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid #f6f6f6;
+}
+
+body.xhs.xhs-chat #sheld {
+    top: var(--topBarBlockSize) !important;
+    height: calc(100dvh - var(--topBarBlockSize)) !important;
+    max-height: calc(100dvh - var(--topBarBlockSize)) !important;
+}
+
+body.xhs.xhs-chat #top-settings-holder .drawer-toggle {
+    display: none !important;
+}
+
+/* 和首页一样：这一层盖在顶栏上，pointer-events 必须放行，否则 ‹ / 关注 / ↥ 点不动；
+   抽屉内容本身还要能点 */
+body.xhs.xhs-chat #top-settings-holder {
+    pointer-events: none;
+}
+
+body.xhs.xhs-chat #top-settings-holder .drawer-content {
+    pointer-events: auto;
+}
+
+#xhs-chatbar {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    background: #fff;
+    border-bottom: 1px solid #f6f6f6;
+    z-index: 2;
+}
+
+body.xhs.xhs-chat #xhs-chatbar {
+    display: flex;
+}
+
+/* 去掉移动端 300ms 点击延迟，箭头才跟手 */
+#xhs-chatbar button,
+#xhs-topbar button,
+#xhs-app button {
+    touch-action: manipulation;
+}
+
+#xhs-chatbar .xhs-cb-side {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px 0 10px;
+    border: 0;
+    background: none;
+    color: #1f1f1f;
+    font-size: 17px;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 0;
+}
+
+#xhs-chatbar .xhs-cb-side:active {
+    background: #f4f4f4;
+}
+
+#xhs-chatbar .xhs-cb-more {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 100%;
+    border: 0;
+    background: none;
+    color: #1f1f1f;
+    font-size: 17px;
+    display: grid;
+    place-items: center;
+    border-radius: 0;
+    cursor: pointer;
+}
+
+#xhs-chatbar .xhs-cb-more:active {
+    background: #f2f2f2;
+}
+
+#xhs-chatbar .xhs-chat-avatar {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #ececec;
+}
+
+#xhs-chatbar .xhs-chat-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: #1f1f1f;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#xhs-chatbar .xhs-cb-follow {
+    flex: 0 0 auto;
+    border: 1px solid var(--xhs-red);
+    border-radius: 14px;
+    background: #fff;
+    color: var(--xhs-red);
+    font-size: 12px;
+    line-height: 1;
+    padding: 6px 14px;
+    cursor: pointer;
+}
+
+#xhs-chatbar .xhs-cb-follow:active {
+    background: #fff5f6;
+}
+
+/* ---------- 聊天页「更多」面板 ---------- */
+
+#xhs-chatmenu {
+    position: absolute;
+    inset: 0;
+    display: none;
+    z-index: 80;
+}
+
+#xhs-chatmenu.is-open {
+    display: block;
+}
+
+#xhs-chatmenu .xhs-cm-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, .32);
+}
+
+#xhs-chatmenu .xhs-cm-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom));
+    background: #fff;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, .14);
+    animation: xhs-sheet-up .18s ease-out;
+}
+
+#xhs-chatmenu .xhs-cm-panel button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    border: 0;
+    background: none;
+    padding: 15px 20px;
+    font-size: 14px;
+    color: #1f1f1f;
+    text-align: left;
+    cursor: pointer;
+}
+
+#xhs-chatmenu .xhs-cm-panel button i {
+    width: 18px;
+    color: #8a8a8a;
+    font-size: 14px;
+}
+
+#xhs-chatmenu .xhs-cm-panel button:active {
+    background: #f6f6f6;
+}
+
+/* ---------- 侧栏（S1 壳：九个入口 + 底部当前角色） ---------- */
+
+/* 原生抽屉底色是主题的半透明模糊层，手机关掉模糊后会直接透出聊天内容；
+   我们就是主题：抽屉里统一改成白底 + 灰阶控件（只在这块区域改，不影响别处）。
+   桌面端保持原生，所以整块只在移动端生效。 */
+@media (max-width: 768px) {
+    body.xhs .drawer-content {
+        background-color: #fff !important;
+        background-image: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        box-shadow: none !important;
+        --SmartThemeBodyColor: #333333;
+        --SmartThemeEmColor: #1f1f1f;
+        --SmartThemeQuoteColor: #6b6b6b;
+        --SmartThemeUnderlineColor: #ededed;
+        --SmartThemeBorderColor: #e5e5e5;
+        --SmartThemeBlurTintColor: #ffffff;
+        --SmartThemeChatTintColor: #ffffff;
+        --SmartThemeUserMesBlurTintColor: #f7f7f7;
+        --SmartThemeBotMesBlurTintColor: #f7f7f7;
+        --white30a: rgba(255, 255, 255, .6);
+        --black30a: rgba(0, 0, 0, .04);
+        --black70a: rgba(0, 0, 0, .06);
+        --grey30a: rgba(0, 0, 0, .06);
+    }
+
+    /* 抽屉按内容高度浮在页面上，手机上会露出下半截首页；统一成占满的二级页 */
+    body.xhs .drawer-content.openDrawer {
+        top: var(--topBarBlockSize) !important;
+        height: calc(100dvh - var(--topBarBlockSize)) !important;
+        max-height: calc(100dvh - var(--topBarBlockSize)) !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        overflow-x: hidden;
+        padding-bottom: calc(5px + env(safe-area-inset-bottom));
+    }
+}
+
+/* 打开原生抽屉时，顶栏切成「✕ + 面板标题」的二级页头 */
+#xhs-topbar .xhs-page-title,
+#xhs-chatbar .xhs-page-title {
+    display: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: #1f1f1f;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.xhs-drawer-open #xhs-topbar .xhs-page-title,
+body.xhs-drawer-open #xhs-chatbar .xhs-page-title {
+    display: block;
+}
+
+body.xhs-drawer-open #xhs-topbar .xhs-tabs,
+body.xhs-drawer-open #xhs-topbar .xhs-bar-button[data-bar="search"],
+body.xhs-drawer-open #xhs-topbar .xhs-search,
+body.xhs-drawer-open #xhs-chatbar .xhs-cb-follow,
+body.xhs-drawer-open #xhs-chatbar .xhs-cb-more,
+body.xhs-drawer-open #xhs-chatbar .xhs-chat-avatar,
+body.xhs-drawer-open #xhs-chatbar .xhs-chat-name {
+    display: none !important;
+}
+
+body.xhs-drawer-open #xhs-chatbar .xhs-cb-side {
+    flex: 0 0 auto;
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+}
+
+/* 右侧留出和被收起来的按钮等宽的空位，标题才是屏幕正中 */
+body.xhs-drawer-open #xhs-topbar::after,
+body.xhs-drawer-open #xhs-chatbar::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 40px;
+}
+
+/* 「菜单 / 返回」按钮：抽屉开着时换成 ✕ */
+#xhs-topbar .xhs-ico-x,
+#xhs-chatbar .xhs-ico-x {
+    display: none;
+}
+
+body.xhs-drawer-open #xhs-topbar .xhs-ico-back,
+body.xhs-drawer-open #xhs-chatbar .xhs-ico-back {
+    display: none;
+}
+
+body.xhs-drawer-open #xhs-topbar .xhs-ico-x,
+body.xhs-drawer-open #xhs-chatbar .xhs-ico-x {
+    display: inline-block;
+}
+
+/* 桌面端永远不出现（只在移动端由 ☰ / ‹ 打开） */
+#xhs-sidebar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    body.xhs #xhs-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        /* inset: 0 在这里不成立：ST 的 html 高度是 0，会把 fixed 的包含块压成 0 高 */
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 3100;
+    }
+
+    body.xhs #xhs-sidebar.is-open {
+        display: block;
+    }
+}
+
+#xhs-sidebar .xhs-sb-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, .3);
+    animation: xhs-sb-fade .16s ease-out;
+}
+
+#xhs-sidebar .xhs-sb-panel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(76vw, 320px);
+    display: flex;
+    flex-direction: column;
+    padding: calc(14px + env(safe-area-inset-top)) 12px 0;
+    background: #f5f5f5;
+    box-shadow: 2px 0 18px rgba(0, 0, 0, .06);
+    overflow: hidden;
+    animation: xhs-sb-in .2s cubic-bezier(.2, .8, .3, 1);
+}
+
+#xhs-sidebar .xhs-sb-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 8px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+#xhs-sidebar .xhs-sb-list::-webkit-scrollbar {
+    display: none;
+}
+
+/* 一组入口 = 一张白卡 */
+#xhs-sidebar .xhs-sb-card {
+    flex: 0 0 auto;
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+#xhs-sidebar .xhs-sb-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    height: 54px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #1f1f1f;
+    font-size: 15px;
+    line-height: 1;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#xhs-sidebar .xhs-sb-row:active {
+    background: #f7f7f7;
+}
+
+#xhs-sidebar .xhs-sb-ico {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 22px;
+    color: #1f1f1f;
+    font-size: 17px;
+    line-height: 1;
+}
+
+#xhs-sidebar .xhs-sb-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#xhs-sidebar .xhs-sb-foot {
+    flex: 0 0 auto;
+    padding: 12px 6px calc(26px + env(safe-area-inset-bottom));
+}
+
+#xhs-sidebar .xhs-sb-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#xhs-sidebar .xhs-sb-user:active {
+    background: rgba(0, 0, 0, .04);
+}
+
+#xhs-sidebar .xhs-sb-user-avatar {
+    position: relative;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #e2e2e2;
+}
+
+#xhs-sidebar .xhs-sb-user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+#xhs-sidebar .xhs-sb-user-avatar b {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 500;
+    color: #8a8a8a;
+}
+
+#xhs-sidebar .xhs-sb-user-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 16px;
+    color: #8a8a8a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@keyframes xhs-sb-in {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: none;
+    }
+}
+
+@keyframes xhs-sb-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* ---------- 外观：正文字号 / 主题色 ---------- */
+
+#xhs-look {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    body.xhs #xhs-look {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 3200;
+    }
+
+    body.xhs #xhs-look.is-open {
+        display: block;
+    }
+}
+
+#xhs-look .xhs-look-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, .3);
+    animation: xhs-sb-fade .16s ease-out;
+}
+
+#xhs-look .xhs-look-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #fff;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    animation: xhs-sheet-up .18s ease-out;
+}
+
+#xhs-look .xhs-look-head {
+    display: flex;
+    align-items: center;
+    height: 52px;
+    padding: 0 16px;
+}
+
+#xhs-look .xhs-look-title {
+    flex: 1 1 auto;
+    font-size: 16px;
+    font-weight: 600;
+    color: #1f1f1f;
+}
+
+#xhs-look .xhs-look-done {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    color: var(--xhs-red);
+    font-size: 15px;
+    padding: 6px 2px;
+    cursor: pointer;
+}
+
+#xhs-look .xhs-look-body {
+    padding: 0 12px 12px;
+}
+
+#xhs-look .xhs-look-group {
+    background: #f5f5f5;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+}
+
+#xhs-look .xhs-look-group:last-child {
+    margin-bottom: 0;
+}
+
+#xhs-look .xhs-look-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 32px;
+}
+
+#xhs-look .xhs-look-label {
+    flex: 1 1 auto;
+    font-size: 15px;
+    color: #1f1f1f;
+}
+
+#xhs-look .xhs-look-hint {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: #9a9a9a;
+}
+
+#xhs-look .xhs-look-stepper {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: #fff;
+    border-radius: 10px;
+    padding: 2px;
+}
+
+#xhs-look .xhs-look-stepper button {
+    width: 32px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: #1f1f1f;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#xhs-look .xhs-look-stepper button:active {
+    background: #f0f0f0;
+}
+
+#xhs-look .xhs-look-size {
+    min-width: 26px;
+    text-align: center;
+    font-size: 14px;
+    color: #1f1f1f;
+    font-variant-numeric: tabular-nums;
+}
+
+#xhs-look .xhs-look-preview {
+    margin: 8px 0 0;
+    color: #1f1f1f;
+    line-height: 1.75;
+    word-break: break-word;
+}
+
+#xhs-look .xhs-look-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+#xhs-look .xhs-swatch {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--c);
+    cursor: pointer;
+    color: #fff;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+}
+
+#xhs-look .xhs-swatch i {
+    opacity: 0;
+    transform: scale(.7);
+    transition: opacity .12s ease, transform .12s ease;
+}
+
+#xhs-look .xhs-swatch.is-active i {
+    opacity: 1;
+    transform: none;
+}
+
+/* 字体选择 */
+#xhs-look .xhs-look-fonts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+#xhs-look .xhs-font-chip {
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    color: #6b6b6b;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#xhs-look .xhs-font-chip.is-active {
+    background: var(--xhs-red);
+    color: #fff;
+}
+
+#xhs-look .xhs-look-link {
+    width: 100%;
+    height: 40px;
+    margin-top: 10px;
+    border: 0;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--xhs-red);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#xhs-look .xhs-look-row-font {
+    margin-top: 6px;
+}
+
+#xhs-look .xhs-look-color {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: #ccc;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+
+#xhs-look .xhs-look-note {
+    margin: 10px 0 0;
+    color: #9a9a9a;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#xhs-look .xhs-look-hint.is-warn {
+    color: var(--xhs-red);
+}
+
+/* ---------- 卡片长按菜单（地点 / 重命名 / 删除） ---------- */
+
+#xhs-cardmenu {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    body.xhs #xhs-cardmenu {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 3150;
+    }
+
+    body.xhs #xhs-cardmenu.is-open {
+        display: block;
+    }
+}
+
+#xhs-cardmenu .xhs-cm2-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, .3);
+}
+
+#xhs-cardmenu .xhs-cm2-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #fff;
+    border-radius: 18px 18px 0 0;
+    padding: 4px 0 calc(10px + env(safe-area-inset-bottom));
+    animation: xhs-sheet-up .18s ease-out;
+}
+
+#xhs-cardmenu .xhs-cm2-head {
+    padding: 14px 20px 6px;
+    font-size: 13px;
+    color: #9a9a9a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#xhs-cardmenu .xhs-cm2-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 20px;
+    border: 0;
+    background: none;
+    color: #1f1f1f;
+    font-size: 15px;
+    line-height: 1;
+    text-align: left;
+    cursor: pointer;
+}
+
+#xhs-cardmenu .xhs-cm2-item i {
+    width: 18px;
+    color: #6b6b6b;
+    font-size: 15px;
+    text-align: center;
+}
+
+#xhs-cardmenu .xhs-cm2-item:active {
+    background: #f5f5f5;
+}
+
+#xhs-cardmenu .xhs-cm2-item.is-danger,
+#xhs-cardmenu .xhs-cm2-item.is-danger i {
+    color: var(--xhs-red);
+}
+
+#xhs-cardmenu .xhs-cm2-note {
+    margin: 4px 20px 6px;
+    color: #6b6b6b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+#xhs-cardmenu .xhs-cm2-input {
+    width: calc(100% - 40px);
+    margin: 8px 20px 4px;
+    height: 42px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: #f5f5f5;
+    color: #1f1f1f;
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+}
+
+#xhs-cardmenu .xhs-cm2-actions {
+    display: flex;
+    gap: 10px;
+    padding: 14px 20px 4px;
+}
+
+#xhs-cardmenu .xhs-cm2-btn {
+    flex: 1 1 0;
+    height: 42px;
+    border: 0;
+    border-radius: 12px;
+    background: #f5f5f5;
+    color: #1f1f1f;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+#xhs-cardmenu .xhs-cm2-btn.is-primary,
+#xhs-cardmenu .xhs-cm2-btn.is-danger {
+    background: var(--xhs-red);
+    color: #fff;
+}
+
+/* ---------- 主楼大图（存档配图） ---------- */
+
+body.xhs.xhs-chat #chat .mes[mesid="0"] .xhs-note-image {
+    margin: 6px 0 12px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f5f5f5;
+}
+
+body.xhs.xhs-chat #chat .mes[mesid="0"] .xhs-note-image img {
+    display: block;
+    width: 100%;
+    max-height: 380px;
+    object-fit: cover;
+}
+
+body.xhs.xhs-chat #chat .mes[mesid="0"] .xhs-note-image.is-empty {
+    min-height: 110px;
+    display: grid;
+    place-items: center;
+}
+
+#xhs-note-image-add,
+body.xhs.xhs-chat #chat .xhs-note-image-add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #9a9a9a;
+    font-size: 14px;
+}
+
+/* ---------- 九个原生面板：扁平化（无边框 / 无模糊 / 无阴影，分区用色块） ---------- */
+
+@media (max-width: 768px) {
+
+    /* 角色面板顶部那块「当前角色 + 热切换」压扁一点，别占据一屏；列表入口要留着 */
+    body.xhs .drawer-content #CharListButtonAndHotSwaps {
+        height: auto !important;
+        padding: 4px 0 6px !important;
+        gap: 6px !important;
+        align-items: center !important;
+    }
+
+    body.xhs .drawer-content #CharListButtonAndHotSwaps .avatar,
+    body.xhs .drawer-content #CharListButtonAndHotSwaps .avatar img {
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
+        max-width: 42px !important;
+        border-radius: 50% !important;
+    }
+
+    body.xhs .drawer-content #CharListButtonAndHotSwaps .character_name_block {
+        font-size: 14px !important;
+    }
+
+    /* 折叠头（对话补全预设） */
+    body.xhs .drawer-content #left-nav-panel .xhs-folded {
+        display: none !important;
+    }
+
+    body.xhs .drawer-content .xhs-fold {
+        margin: 12px 0 6px;
+    }
+
+    body.xhs .drawer-content .xhs-fold-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 40px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 12px;
+        background: #f2f2f2;
+        color: #1f1f1f;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    body.xhs .drawer-content .xhs-fold-head .xhs-fold-title {
+        flex: 1 1 auto;
+        text-align: left;
+    }
+
+    body.xhs .drawer-content .xhs-fold-lock {
+        flex: 0 0 auto;
+        padding: 4px 6px;
+        color: #9a9a9a;
+        font-size: 13px;
+        line-height: 1;
+    }
+
+    body.xhs .drawer-content .xhs-fold-lock.is-locked {
+        color: var(--xhs-red);
+    }
+
+    body.xhs .drawer-content .xhs-fold-caret {
+        flex: 0 0 auto;
+        color: #9a9a9a;
+        font-size: 12px;
+        transition: transform .15s ease;
+    }
+
+    body.xhs .drawer-content .xhs-fold.is-collapsed .xhs-fold-caret {
+        transform: rotate(-90deg);
+    }
+
+    /* 分区标题右侧那个实心黑圆箭头，换成浅灰细箭头 */
+    body.xhs .drawer-content .inline-drawer-icon {
+        color: #b5b5b5 !important;
+        background: none !important;
+        filter: none !important;
+        font-size: 13px !important;
+        width: auto;
+        height: auto;
+    }
+
+    body.xhs .drawer-content .inline-drawer-icon.fa-circle-chevron-down::before,
+    body.xhs .drawer-content .inline-drawer-icon.down::before {
+        content: "\f078";
+    }
+
+    body.xhs .drawer-content .inline-drawer-icon.fa-circle-chevron-up::before,
+    body.xhs .drawer-content .inline-drawer-icon.up::before {
+        content: "\f077";
+    }
+
+    /* 滑块锁：锁上后手机端不响应拖动，避免误触 */
+    body.xhs.xhs-slider-lock .drawer-content input[type="range"] {
+        pointer-events: none;
+        opacity: .55;
+    }
+
+    /* 面板里所有立体效果一律去掉：不要投影、不要模糊、不要渐变 */
+    body.xhs .drawer-content,
+    body.xhs .drawer-content * {
+        box-shadow: none !important;
+        text-shadow: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background-image: none !important;
+    }
+
+    body.xhs .drawer-content {
+        padding: 12px !important;
+        font-size: 14px;
+        --mainFontSize: 14px;
+        /* 收藏星标 / 当前角色用我们的强调色和灰阶，不要主题的黄和蓝 */
+        --golden: var(--xhs-red);
+        --active: #1f1f1f;
+    }
+
+    /* 描边全部去掉（分组用色块，不画线） */
+    body.xhs .drawer-content :where(input, textarea, select, .text_pole, button, .menu_button,
+        .menu_button_icon, .inline-drawer-content, .inline-drawer-header, .standoutHeader,
+        .options-content, .list-group, .list-group-item, li, h1, h2, h3, h4, table, th, td, fieldset,
+        .range-block, .tag, .character_select, .bg-drawer-layout, .bg_tab_button, .bg_tab_panel,
+        .jg-menu, .completion_prompt_manager_prompt, .info-block, .stf-fold, .stf-fold-header,
+        #bg-header-fixed, #bg_global_tab, #bg_tab_panel) {
+        border: 0 !important;
+    }
+
+    /* 输入类：浅灰块 + 圆角 */
+    body.xhs .drawer-content :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+        textarea, select, .text_pole) {
+        background: #f5f5f5 !important;
+        border-radius: 10px !important;
+        color: #1f1f1f !important;
+    }
+
+    /* 按钮：浅灰块 */
+    body.xhs .drawer-content :where(.menu_button, .menu_button_icon) {
+        background: #f5f5f5 !important;
+        border-radius: 10px !important;
+        color: #1f1f1f !important;
+    }
+
+    /* 分区标题用色块表示 */
+    body.xhs .drawer-content :where(.standoutHeader, .inline-drawer-header) {
+        background: #f2f2f2 !important;
+        border-radius: 12px !important;
+    }
+
+    body.xhs .drawer-content .inline-drawer-content {
+        background: transparent !important;
+    }
+
+    body.xhs .drawer-content :where(h1, h2, h3, h4) {
+        color: #1f1f1f !important;
+        font-size: 15px !important;
+        font-weight: 600 !important;
+    }
+
+    body.xhs .drawer-content hr {
+        height: 1px !important;
+        margin: 8px 0 !important;
+        border: 0 !important;
+        background: #efefef !important;
+    }
+
+    body.xhs .drawer-content :where(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+        accent-color: #555;
+    }
+
+    /* 别用纯黑：勾选框、滑块都改成灰阶，和整体更协调 */
+    body.xhs .drawer-content {
+        --SmartThemeCheckboxBgColorR: 200;
+        --SmartThemeCheckboxBgColorG: 200;
+        --SmartThemeCheckboxBgColorB: 195;
+    }
+
+    body.xhs .drawer-content :where(input[type="checkbox"], input[type="radio"]) {
+        background-color: #d9d9d9 !important;
+        border-radius: 4px !important;
+        color: #3a3a3a !important;
+    }
+
+    /* 勾选标记跟着走深灰，浅底上才看得见 */
+    body.xhs .drawer-content input[type="checkbox"]::before {
+        box-shadow: inset 1em 1em #3a3a3a !important;
+    }
+
+    body.xhs .drawer-content .neo-range-slider {
+        background: #e2e2e2 !important;
+    }
+
+    /* 原生 range 的轨道是伪元素画的，光改 background 不管用 */
+    body.xhs .drawer-content input[type="range"]::-webkit-slider-runnable-track {
+        height: 5px !important;
+        border-radius: 3px !important;
+        background: #e2e2e2 !important;
+        box-shadow: none !important;
+    }
+
+    body.xhs .drawer-content input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none !important;
+        appearance: none !important;
+        width: 16px !important;
+        height: 16px !important;
+        margin-top: -6px !important;
+        border: 0 !important;
+        border-radius: 50% !important;
+        background: #6a6a6a !important;
+        box-shadow: none !important;
+    }
+
+    body.xhs .drawer-content .neo-range-slider::-webkit-slider-thumb {
+        background: #555555 !important;
+        border: 0 !important;
+        width: 16px !important;
+        height: 16px !important;
+        border-radius: 50% !important;
+    }
+
+    body.xhs .drawer-content .neo-range-input {
+        color: #333 !important;
+    }
+
+    /* 图标类按钮统一灰色，不要纯黑（ST 很多图标是 div 而不是 i） */
+    body.xhs .drawer-content :where(.menu_button_icon, .right_menu_button, .menu_button > i) {
+        color: #5f5f5f !important;
+    }
+
+    body.xhs .drawer-content :where([class*="fa-"], .menu_button > i) {
+        color: #6a6a6a !important;
+    }
+
+    /* 松一点：标题、分组、控件之间留白 */
+    body.xhs .drawer-content :where(h3, h4) {
+        margin: 14px 0 9px !important;
+        line-height: 1.35;
+    }
+
+    body.xhs .drawer-content .inline-drawer-header {
+        padding: 11px 12px !important;
+        margin-bottom: 8px !important;
+    }
+
+    body.xhs .drawer-content .inline-drawer-content {
+        padding: 2px 4px 12px !important;
+    }
+
+    body.xhs .drawer-content :where(.menu_button, .menu_button_icon) {
+        padding: 6px 9px;
+        line-height: 1.2;
+    }
+
+    body.xhs .drawer-content :where(input:not([type="range"]):not([type="checkbox"]), textarea, select, .text_pole) {
+        padding: 9px 11px !important;
+    }
+
+    /* 滑块不要跟着吃输入框的内边距，不然会被撑成一坨黑条 */
+    body.xhs .drawer-content input[type="range"] {
+        padding: 0 !important;
+        height: 5px !important;
+        background: transparent !important;
+    }
+
+    body.xhs .drawer-content input[type="range"].neo-range-slider {
+        background: #e2e2e2 !important;
+    }
+
+    body.xhs .drawer-content .inline-drawer {
+        margin-bottom: 10px;
+    }
+
+    body.xhs .drawer-content .checkbox_label {
+        margin: 6px 0 !important;
+        line-height: 1.5;
+    }
+
+    /* 多选列表（世界书那种）：选中项别变成白字 */
+    body.xhs .drawer-content :where(select, option) {
+        color: #1f1f1f !important;
+    }
+
+    body.xhs .drawer-content option {
+        background: #f5f5f5 !important;
+    }
+
+    body.xhs .drawer-content option:checked {
+        background: #e4e4e4 !important;
+        color: #1f1f1f !important;
+    }
+
+    /* ST-Folio 的分区标题带 ID 级 !important 左侧色条，得用更高优先级压掉 */
+    body.xhs #left-nav-panel {
+        --stf-accent: var(--xhs-red);
+    }
+
+    body.xhs #left-nav-panel .stf-fold-header {
+        border: 0 !important;
+        box-shadow: none !important;
+        background: #f2f2f2 !important;
+        border-radius: 12px !important;
+    }
+}
+
+/* ---------- 所有浮层统一白底：别留主题那层半透明深色 ---------- */
+
+@media (max-width: 768px) {
+    body.xhs :where(.options-content, #sd_dropdown, #character_popup, .popup, .popup_body,
+        .drawer-content, .floating_panel, .list-group) {
+        background-color: #fff !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        --SmartThemeBlurTintColor: #ffffff;
+        --SmartThemeChatTintColor: #ffffff;
+        --SmartThemeBodyColor: #333333;
+        --SmartThemeEmColor: #1f1f1f;
+        --SmartThemeBorderColor: #e8e8e8;
+    }
+
+    /* 弹窗里那些黑描边、深色按钮一起改成灰阶 */
+    body.xhs :where(.popup, .popup_body) :where(div, li, a, button, input, select, textarea) {
+        border-color: #ececec !important;
+    }
+
+    body.xhs :where(.popup, .popup_body) :where(.menu_button, button.menu_button) {
+        background-color: #f5f5f5 !important;
+        color: #333333 !important;
+    }
+}
+
+/* ---------- A2：消息去气泡 ---------- */
+
+/* 正文可调字号 / 字体：改这两个变量即可，不要写死在规则里 */
+body.xhs {
+    --xhs-msg-size: 13px;
+    --xhs-font: inherit;
+}
+
+/* 字体只作用于正文，不动界面 */
+body.xhs #chat .mes_text,
+body.xhs #chat .mes_text * {
+    font-family: var(--xhs-font) !important;
+}
+
+/* 聊天区要有自己的白底，否则会透出主题背景 */
+body.xhs.xhs-chat #chat {
+    background: #fff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+}
+
+body.xhs.xhs-chat #form_sheld {
+    background: var(--xhs-bg);
+    border-top: 0 !important;
+}
+
+body.xhs.xhs-chat #chat {
+    padding-bottom: 22px !important;
+}
+
+/* 滑动翻页：前后各一条杠，中间是「展开 N 条回复」样式，只占半行 */
+body.xhs.xhs-chat #chat .xhs-swipe-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 50%;
+    margin: 10px 0 2px;
+    font-size: 12px;
+    color: #9a9a9a;
+}
+
+body.xhs.xhs-chat #chat .xhs-swipe-line {
+    position: relative;
+    flex: 1 1 auto;
+    height: 24px;
+    cursor: pointer;
+}
+
+/* 视觉上是一条细线，实际可点区域有 24px 高 */
+body.xhs.xhs-chat #chat .xhs-swipe-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: #e9e9e9;
+}
+
+body.xhs.xhs-chat #chat .xhs-swipe-label {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    color: #9a9a9a;
+}
+
+/* 最后一楼下面的「查看被折叠的评论」 */
+body.xhs.xhs-chat #chat .xhs-folded {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 18px 14px 26px;
+}
+
+body.xhs.xhs-chat #chat .xhs-folded > i {
+    font-size: 18px;
+    color: #b9b9b9;
+    margin-top: 2px;
+}
+
+body.xhs.xhs-chat #chat .xhs-folded-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+body.xhs.xhs-chat #chat .xhs-folded-text strong {
+    font-size: 14px;
+    font-weight: 400;
+    color: #333;
+}
+
+body.xhs.xhs-chat #chat .xhs-folded-text small {
+    font-size: 12px;
+    color: #a8a8a8;
+}
+
+body.xhs.xhs-chat #chat .mes {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 10px;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 14px 14px 6px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* 原生名字行整行隐藏，名字/时间/编号/回复都放到自绘的头部和底部 */
+body.xhs.xhs-chat #chat .mes .ch_name {
+    display: none !important;
+}
+
+/* 回复：带文字的消息动作下拉栏 */
+body.xhs.xhs-chat #chat .mes .xhs-msg-menu {
+    position: absolute;
+    right: 10px;
+    bottom: 24px;
+    z-index: 60;
+    min-width: 148px;
+    max-height: 58vh;
+    overflow-y: auto;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid #f0f0f0;
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .12);
+    display: flex;
+    flex-direction: column;
+    scrollbar-width: none;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-menu::-webkit-scrollbar {
+    display: none;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-mm-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 0;
+    background: none;
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #333;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-mm-item i {
+    width: 16px;
+    color: #8a8a8a;
+    font-size: 13px;
+    text-align: center;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-mm-item:active {
+    background: #f6f6f6;
+}
+
+/* 编辑态：输入框白底圆角，按钮行从隐藏的 ch_name 里放出来 */
+body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .ch_name {
+    display: block !important;
+    position: static;
+    width: 100% !important;
+    margin-top: 8px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
+/* 编辑态：按钮行排到输入框下面 */
+body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .mes_block {
+    display: flex !important;
+    flex-direction: column;
+}
+
+body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .mes_text {
+    order: 1;
+}
+
+body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .ch_name {
+    order: 2;
+}
+
+body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .xhs-msg-foot {
+    order: 3;
+}
+
+body.xhs.xhs-chat #chat .mes .edit_textarea {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    background: #fafafa !important;
+    border: 1px solid #ececec !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    color: #222 !important;
+    font-size: var(--xhs-msg-size, 13px) !important;
+    line-height: 1.7 !important;
+    font-family: inherit !important;
+    outline: none;
+    resize: none;
+    scrollbar-width: none;
+}
+
+body.xhs.xhs-chat #chat .mes .edit_textarea::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/* 编辑态的原生操作按钮也统一成小方按钮 */
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons {
+    display: flex !important;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: 100% !important;
+    min-width: 100% !important;
+    margin-top: 8px;
+    padding-left: 10px;
+}
+
+/* 我们就是主题：这一片图标的颜色/投影/平滑全部由我们定 */
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons,
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons *,
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons *::before {
+    text-shadow: none !important;
+    filter: none !important;
+    -webkit-text-stroke: 0 !important;
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons .menu_button,
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons .mes_button {
+    width: 24px;
+    height: 24px;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: none !important;
+    color: #666 !important;
+    opacity: 1 !important;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    line-height: 1 !important;
+    cursor: pointer;
+    box-shadow: none !important;
+    filter: none !important;
+    text-shadow: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons .menu_button:active,
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons .mes_button:active {
+    background: #f2f2f2 !important;
+}
+
+/* ✔ 和 ✕ 单独靠右 */
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons .mes_edit_done {
+    order: 9;
+    margin-left: auto !important;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons .mes_edit_cancel {
+    order: 10;
+}
+body.xhs.xhs-chat #chat .mes.xhs-actions-open .mes_edit {
+    display: none !important;
+}
+body.xhs.xhs-chat #chat .mes.xhs-actions-open .ch_name {
+    display: flex !important;
+    position: absolute;
+    right: 10px;
+    bottom: 2px;
+    z-index: 30;
+    align-items: center;
+    padding: 4px 6px;
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .1);
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-actions-open .ch_name .mes_buttons {
+    display: flex !important;
+}
+
+/* 去掉明显的滚动条，只保留滚动能力 */
+body.xhs #chat,
+body.xhs #xhs-app .xhs-scroll,
+body.xhs .xhs-sheet-body,
+body.xhs #xhs-chatmenu .xhs-cm-panel,
+body.xhs #right-nav-panel,
+body.xhs #left-nav-panel {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+body.xhs #chat::-webkit-scrollbar,
+body.xhs #xhs-app .xhs-scroll::-webkit-scrollbar,
+body.xhs .xhs-sheet-body::-webkit-scrollbar,
+body.xhs #xhs-chatmenu .xhs-cm-panel::-webkit-scrollbar,
+body.xhs #right-nav-panel::-webkit-scrollbar,
+body.xhs #left-nav-panel::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+    display: none !important;
+    background: transparent;
+}
+
+/* 用户消息也走左对齐，不再是自己一侧的气泡 */
+body.xhs.xhs-chat #chat .mes[is_user="true"] {
+    flex-direction: row !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    background: transparent !important;
+}
+
+body.xhs.xhs-chat #chat .mes .mesAvatarWrapper {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    margin: 0 !important;
+}
+
+body.xhs.xhs-chat #chat .mes .avatar img {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_block {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    display: block !important;
+}
+
+body.xhs.xhs-chat #chat .mes .ch_name > .flex-container,
+body.xhs.xhs-chat #chat .mes .ch_name > div {
+    margin-left: 0 !important;
+    justify-content: flex-start !important;
+}
+
+/* 名字行内部再套了一层 flex，这里一起掰回左对齐 */
+body.xhs.xhs-chat #chat .mes .ch_name div:not(.mes_buttons) {
+    justify-content: flex-start !important;
+    text-align: left !important;
+    margin-left: 0 !important;
+}
+
+body.xhs.xhs-chat #chat .mes .ch_name .mes_buttons {
+    margin-left: auto !important;
+}
+
+body.xhs.xhs-chat #chat .mes .mesAvatarWrapper {
+    flex: 0 0 auto !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-self: flex-start;
+}
+
+body.xhs.xhs-chat #chat .mes .mesAvatarWrapper .avatar {
+    width: 36px !important;
+    height: 36px !important;
+}
+
+body.xhs.xhs-chat #chat .mes .mesAvatarWrapper .avatar img {
+    display: block;
+}
+
+/* 名字行统一左对齐，不要一侧靠右 */
+body.xhs.xhs-chat #chat .mes .ch_name {
+    display: none !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 5px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #999;
+}
+
+/* 隐藏 #编号 / 计时 / token 数这类原生元信息 */
+body.xhs.xhs-chat #chat .mesIDDisplay,
+body.xhs.xhs-chat #chat .mes_timer,
+body.xhs.xhs-chat #chat .tokenCounterDisplay {
+    display: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes .name_text,
+body.xhs.xhs-chat #chat .mes .timestamp {
+    display: none !important;
+}
+
+/* 原生的操作条全部收进自绘的底部行 */
+body.xhs.xhs-chat #chat .mes .mes_buttons,
+body.xhs.xhs-chat #chat .mes .swipe_left,
+body.xhs.xhs-chat #chat .mes .swipe_right,
+body.xhs.xhs-chat #chat .mes .swipes-counter,
+body.xhs.xhs-chat #chat .mes .mes_swipe_picker,
+body.xhs.xhs-chat #chat .mes .mes_bookmark {
+    display: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #6b6b6b;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-author-tag {
+    border: 0;
+    cursor: pointer;
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--xhs-red);
+    background: #fff0f2;
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-family: inherit;
+}
+
+/* 0 楼：整块复用顶栏当作者信息 */
+body.xhs.xhs-chat #chat .mes.xhs-first {
+    display: block !important;
+    padding: 10px 14px 6px !important;
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-first .mesAvatarWrapper {
+    display: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-first .mes_block {
+    width: 100% !important;
+}
+
+body.xhs.xhs-chat .xhs-author-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    /* 头像缩小后补回内边距，这一行总高保持 44px 不变 */
+    padding: 4px 0;
+}
+
+body.xhs.xhs-chat .xhs-author-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #ececec;
+    flex: 0 0 auto;
+}
+
+body.xhs.xhs-chat .xhs-author-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: #1f1f1f;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.xhs.xhs-chat .xhs-author-follow {
+    flex: 0 0 auto;
+    border: 1px solid var(--xhs-red);
+    border-radius: 14px;
+    background: #fff;
+    color: var(--xhs-red);
+    font-size: 12px;
+    line-height: 1;
+    padding: 6px 14px;
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat .xhs-author-share {
+    flex: 0 0 auto;
+    border: 0;
+    background: none;
+    color: #1f1f1f;
+    font-size: 17px;
+    padding: 4px;
+    cursor: pointer;
+}
+
+/* 0 楼下面的评论区入口 */
+body.xhs.xhs-chat #chat .xhs-comments-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    padding: 16px 14px 10px;
+    border-top: 1px solid #f2f2f2;
+}
+
+body.xhs.xhs-chat #chat .xhs-comments-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1f1f1f;
+}
+
+body.xhs.xhs-chat #chat .xhs-comments-bar i {
+    color: #8a8a8a;
+    font-size: 13px;
+}
+
+/* 思考过程默认整块收起；点「作者」标签后直接展示内容 */
+body.xhs.xhs-chat #chat .mes .mes_reasoning_details {
+    display: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-reasoning-open .mes_reasoning_details {
+    display: block !important;
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-reasoning-open .mes_reasoning_summary {
+    display: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-reasoning-open .mes_reasoning {
+    display: block !important;
+    margin: 4px 0 10px;
+    padding: 2px 0 2px 10px;
+    border-left: 2px solid #f0f0f0;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #6b6b6b;
+    white-space: pre-wrap;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_reasoning_actions {
+    display: none !important;
+    gap: 6px;
+    margin: 6px 0 10px;
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-reasoning-open .mes_reasoning_actions {
+    display: flex !important;
+}
+
+/* 自绘的思考操作按钮：和「作者」标签并排，只有图标 */
+body.xhs.xhs-chat #chat .mes .xhs-msg-head .xhs-reasoning-actions {
+    display: flex;
+    gap: 2px;
+    margin-left: 4px;
+    z-index: 2;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-reasoning-actions button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #c0c0c0;
+    font-size: 12px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-reasoning-actions button:active {
+    background: #f0f0f0;
+    color: #6b6b6b;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_reasoning_actions .mes_button {
+    width: 28px;
+    height: 26px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    background: #fafafa;
+    color: #8a8a8a;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_reasoning_actions .mes_button:active {
+    background: #f2f2f2;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 11px;
+    color: #b7b7b7;
+}
+
+/* 0 楼不是评论：只显示「编辑于 … #n」和 1/1 › */
+body.xhs.xhs-chat #chat .mes .xhs-msg-foot.is-first {
+    margin-top: 10px;
+    color: #bdbdbd;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-foot.is-first .xhs-msg-swipe {
+    color: #bdbdbd;
+    font-size: 11px;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-meta,
+body.xhs.xhs-chat #chat .mes .xhs-msg-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-time {
+    font-size: 11px;
+    color: #b7b7b7;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-id {
+    font-size: 11px;
+    color: #c2c2c2;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-reply,
+body.xhs.xhs-chat #chat .mes .xhs-msg-swipe {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-size: 11px;
+    color: #9a9a9a;
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-like {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-size: 16px;
+    line-height: 1;
+    color: #c9c9c9;
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-like:active {
+    color: var(--xhs-red);
+}
+
+/* 开场白作者卡：大字 + 细分隔线 */
+body.xhs.xhs-chat #chat .mes[mesid="0"] .xhs-msg-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1f1f1f;
+}
+
+body.xhs.xhs-chat #chat .mes[mesid="0"] .ch_name {
+    display: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_text {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    font-size: var(--xhs-msg-size, 13px) !important;
+    line-height: 1.75;
+    color: #222;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_text > p:first-child {
+    margin-top: 0;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_text > p:last-child {
+    margin-bottom: 0;
+}
+
+/* 每条消息底部的小操作条收着点，别抢戏 */
+body.xhs.xhs-chat #chat .mes .mes_buttons {
+    opacity: .45;
+    transition: opacity .15s ease;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_buttons:hover,
+body.xhs.xhs-chat #chat .mes .mes_buttons:focus-within {
+    opacity: 1;
+}
+
+/* 开场白 = 作者卡：更大头像 + 加粗名字 + 下方细分隔线 */
+body.xhs.xhs-chat #chat .mes[mesid="0"] {
+    padding-top: 12px !important;
+    padding-bottom: 10px !important;
+}
+
+body.xhs.xhs-chat #chat .mes[mesid="0"] .avatar img {
+    width: 48px !important;
+    height: 48px !important;
+}
+
+body.xhs.xhs-chat #chat .mes[mesid="0"] .name_text {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: #1f1f1f !important;
+}
+
+body.xhs.xhs-chat #chat .mes[mesid="0"] .ch_name {
+    margin-bottom: 8px;
+}
+
+/* ---------- 正文排版：颜色跟随「用户设置 · 主题颜色 · 主要文本」（浅色会退回 #222） ---------- */
+
+body.xhs #chat .mes_text,
+body.xhs #chat .mes_text p,
+body.xhs #chat .mes_text span,
+body.xhs #chat .mes_text li,
+body.xhs #chat .mes_text strong,
+body.xhs #chat .mes_text b,
+body.xhs #chat .mes_text h1,
+body.xhs #chat .mes_text h2,
+body.xhs #chat .mes_text h3,
+body.xhs #chat .mes_text h4,
+body.xhs #chat .mes_text h5,
+body.xhs #chat .mes_text h6 {
+    color: var(--xhs-text, #222) !important;
+}
+
+/* 双引号/引用文本、斜体、下划线各自跟随主题颜色（这几条不能进上面的统一颜色列表） */
+body.xhs #chat .mes_text q,
+body.xhs #chat .mes_text q * {
+    color: var(--SmartThemeQuoteColor, #c66) !important;
+}
+
+body.xhs #chat .mes_text u,
+body.xhs #chat .mes_text u * {
+    color: var(--SmartThemeUnderlineColor, #2f5d8a) !important;
+}
+
+body.xhs #chat .mes_text a {
+    color: var(--SmartThemeUnderlineColor, #2f5d8a) !important;
+    text-decoration: underline;
+}
+
+body.xhs #chat .mes_text :where(em, i, cite) {
+    color: var(--SmartThemeEmColor, var(--xhs-text, #222)) !important;
+}
+
+body.xhs #chat .mes_text code {
+    background: #f5f5f5 !important;
+    border: 0 !important;
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: #444 !important;
+    font-size: .95em;
+}
+
+body.xhs #chat .mes_text blockquote {
+    border-left: 3px solid var(--SmartThemeQuoteColor, #f0f0f0) !important;
+    background: none !important;
+    padding-left: 10px;
+    margin: 8px 0;
+    color: var(--SmartThemeQuoteColor, #555) !important;
+}
+
+body.xhs #chat .mes_reasoning,
+body.xhs #chat .mes_reasoning * {
+    color: #6b6b6b !important;
+}
+
+/* 主题给图标加的投影一律去掉，我们的输入框/按钮要保持干净 */
+body.xhs #chat .mes .mes_button,
+body.xhs #chat .mes .menu_button,
+body.xhs #xhs-chatbar *,
+body.xhs #xhs-topbar *,
+body.xhs #xhs-app button {
+    text-shadow: none !important;
+    filter: none !important;
+}

@@ -1,0 +1,2511 @@
+/**
+ * XHS Layout — 小红书版式 for SillyTavern 1.19
+ *
+ * 目标：在不修改 ST 核心源码的前提下，把「首页 / 聊天详情 / 侧栏 / 输入区」
+ * 重绘成小红书（RED）的三段式移动版式。
+ *
+ * 本文件只负责 v0.1 的首页（信息流）：
+ *   - 在 #sheld 内新建独立 overlay（不碰 .welcomePanel，避免与 ST-Archive 首页互相重绘）
+ *   - 顶栏（☰ / 关注 / 发现 / 🔍）插入 #top-bar，原生 9 个 drawer 图标仅隐藏 toggle
+ *   - 双列瀑布流卡片，封面取角色完整立绘（characters/<avatar>）
+ *   - 爱心 = 收藏，收藏项进入「关注」tab；不使用原生 pin
+ *   - ☰ / ‹ 打开自绘侧栏（#xhs-sidebar），九个入口转发原生抽屉
+ */
+
+const MODULE = 'xhs';
+const MOBILE_MQ = '(max-width: 768px)';
+const PLACEHOLDER_TEXT = '留下你的想法吧';
+
+/** @type {{chats: any[], tab: 'following'|'discover', filter: string|null, loading: boolean, loaded: boolean, booted: boolean, observer: MutationObserver|null, frame: number}} */
+const state = {
+    chats: [],
+    tab: 'following',
+    filter: null,
+    place: '',
+    loading: false,
+    loaded: false,
+    booted: false,
+    observer: null,
+    frame: 0,
+};
+
+function ctx() {
+    return SillyTavern.getContext();
+}
+
+/** 这份脚本自己的路径（扩展装在任何目录名都能用） */
+const SCRIPT_SRC = (document.currentScript && document.currentScript.src)
+    || [...document.scripts].map(script => script.src).find(src => /\/srBook\/index\.js/.test(src) || /\/xhs\/index\.js/.test(src))
+    || '';
+const STYLE_SRC = SCRIPT_SRC ? SCRIPT_SRC.split('?')[0].replace(/index\.js$/, 'style.css') : '';
+
+/** ST 给扩展样式不带版本号，浏览器会缓存旧 CSS；这里强制拉一次新的 */
+function bustStylesheet() {
+    if (!STYLE_SRC) return;
+    const links = [...document.querySelectorAll('link[rel="stylesheet"]')]
+        .filter(link => (link.getAttribute('href') || '').split('?')[0] === STYLE_SRC)
+        .filter(link => !link.dataset.srbBusted);
+    for (const link of links) {
+        const base = link.getAttribute('href').split('?')[0];
+        link.dataset.srbBusted = '1';
+        link.setAttribute('href', `${base}?v=${Date.now()}`);
+    }
+}
+
+// 我们自己的 JS 可能比 <link> 先执行，所以边等边看 head
+function watchStylesheet() {
+    bustStylesheet();
+    const head = document.head;
+    if (!head) return;
+    const observer = new MutationObserver(() => bustStylesheet());
+    observer.observe(head, { childList: true, subtree: true });
+    setTimeout(bustStylesheet, 400);
+    setTimeout(bustStylesheet, 1200);
+}
+
+watchStylesheet();
+
+function isMobile() {
+    return window.matchMedia(MOBILE_MQ).matches;
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+const DEBUG = location.hash.includes('xhsdebug');
+
+function showDebug(text) {
+    let box = document.getElementById('xhs-debug');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'xhs-debug';
+        box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#111;color:#0f0;'
+            + 'font:11px/1.4 monospace;padding:4px 8px;white-space:pre-wrap;max-height:40vh;overflow:auto';
+        document.body.appendChild(box);
+    }
+    box.textContent = `${new Date().toLocaleTimeString()} ${text}\n${box.textContent}`.slice(0, 4000);
+}
+
+function reportError(error) {
+    const message = error?.message || String(error);
+    console.warn('[XHS]', error);
+    try {
+        globalThis.toastr?.error?.(`XHS: ${message}`);
+    } catch { /* ignore */ }
+    if (DEBUG) showDebug(`ERROR ${message}`);
+}
+
+// ---------------------------------------------------------------- settings
+
+const DEFAULT_LIMITS = { discover: 24, following: 12 };
+const LOOK_VERSION = 3;
+const DEFAULT_LOOK = { size: 13, accent: '#ff2442', font: 'default', fontUrl: '', fontName: '' };
+const ACCENTS = ['#ff2442', '#f0386b', '#ff7a1a', '#2f6bff', '#12a15c', '#1f1f1f'];
+const FONT_CHOICES = [
+    { id: 'default', label: '默认' },
+    { id: 'song', label: '宋体' },
+    { id: 'custom', label: '自定义' },
+];
+const FONT_SONG = '"Songti SC", "SimSun", "宋体", STSong, serif';
+
+function settings() {
+    const c = ctx();
+    if (!c.extensionSettings[MODULE] || typeof c.extensionSettings[MODULE] !== 'object') {
+        c.extensionSettings[MODULE] = {};
+    }
+    const s = c.extensionSettings[MODULE];
+    if (!s.favorites || typeof s.favorites !== 'object' || Array.isArray(s.favorites)) {
+        s.favorites = {};
+    }
+    // 旧版本把角色头像当地点存过，这里做一次迁移
+    if (Array.isArray(s.places) && s.places.some(place => String(place).endsWith('.png'))) {
+        s.places = [];
+        s.chatPlaces = {};
+    }
+    if (!Array.isArray(s.places)) {
+        s.places = [];
+    }
+    if (!s.chatPlaces || typeof s.chatPlaces !== 'object' || Array.isArray(s.chatPlaces)) {
+        s.chatPlaces = {};
+    }
+    if (!s.limits || typeof s.limits !== 'object') {
+        s.limits = { ...DEFAULT_LIMITS };
+    }
+    for (const tab of ['discover', 'following']) {
+        const value = Number(s.limits[tab]);
+        s.limits[tab] = Number.isFinite(value) && value >= 4 ? Math.min(60, Math.round(value)) : DEFAULT_LIMITS[tab];
+    }
+    // 外观：正文大小 / 字体（由侧栏「外观」入口调整，不跟随 --SmartTheme*）
+    if (!s.look || typeof s.look !== 'object') {
+        s.look = { ...DEFAULT_LOOK };
+    }
+    // v1 的默认字号是 15，这一版改成 13；强调色不再开放调节，统一回品牌红
+    if (Number(s.look.version) !== LOOK_VERSION) {
+        s.look.size = DEFAULT_LOOK.size;
+        s.look.accent = DEFAULT_LOOK.accent;
+        s.look.version = LOOK_VERSION;
+    }
+    const size = Number(s.look.size);
+    s.look.size = Number.isFinite(size) ? Math.max(13, Math.min(20, Math.round(size))) : DEFAULT_LOOK.size;
+    if (!ACCENTS.includes(s.look.accent)) s.look.accent = DEFAULT_LOOK.accent;
+    if (!['default', 'song', 'custom'].includes(s.look.font)) s.look.font = 'default';
+    s.look.fontUrl = typeof s.look.fontUrl === 'string' ? s.look.fontUrl : '';
+    s.look.fontName = typeof s.look.fontName === 'string' ? s.look.fontName : '';
+    if (s.look.font === 'custom' && !s.look.fontUrl) s.look.font = 'default';
+    // 每个存档的自定义大图：chatKey -> 上传后的路径（存服务器设置，不进 localStorage）
+    if (!s.images || typeof s.images !== 'object' || Array.isArray(s.images)) {
+        s.images = {};
+    }
+    // v0.4 之前的键带 .jsonl，统一去掉，避免同一个存档出现两套 key
+    for (const store of [s.favorites, s.chatPlaces, s.images]) {
+        for (const key of Object.keys(store)) {
+            if (!key.includes('.jsonl')) continue;
+            const next = key.replace(/(\.jsonl)+$/i, '');
+            if (!(next in store)) store[next] = store[key];
+            delete store[key];
+        }
+    }
+    return s;
+}
+
+/** 把外观设置写到 CSS 变量上：整份主题只用 --xhs-red / --xhs-msg-size / --xhs-font 三个出口。
+ *  注意要写在 body 上：style.css 里 `body.xhs { … }` 会把 html 上的值盖掉。 */
+function applyLook() {
+    const look = settings().look;
+    const body = document.body;
+    body.style.setProperty('--xhs-red', look.accent);
+    body.style.setProperty('--xhs-msg-size', `${look.size}px`);
+
+    if (look.font === 'song') {
+        body.style.setProperty('--xhs-font', FONT_SONG);
+    } else if (look.font === 'custom' && look.fontUrl) {
+        const family = look.fontName || 'XHSUserFont';
+        ensureFontFace(look.fontUrl, family);
+        body.style.setProperty('--xhs-font', `"${family}", system-ui, sans-serif`);
+    } else {
+        body.style.removeProperty('--xhs-font');
+    }
+}
+
+/** 用户上传的字体用一次 <style> 注入 @font-face */
+function ensureFontFace(url, family) {
+    let style = document.getElementById('xhs-font-face');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'xhs-font-face';
+        document.head.appendChild(style);
+    }
+    const css = `@font-face{font-family:"${family}";src:url("${url}");font-display:swap;}`;
+    if (style.textContent !== css) style.textContent = css;
+}
+
+function setLook(patch) {
+    const look = settings().look;
+    if (Number.isFinite(Number(patch.size))) {
+        look.size = Math.max(13, Math.min(20, Math.round(Number(patch.size))));
+    }
+    if (typeof patch.accent === 'string' && ACCENTS.includes(patch.accent)) {
+        look.accent = patch.accent;
+    }
+    if (['default', 'song', 'custom'].includes(patch.font)) {
+        look.font = patch.font;
+    }
+    if (typeof patch.fontUrl === 'string') look.fontUrl = patch.fontUrl;
+    if (typeof patch.fontName === 'string') look.fontName = patch.fontName;
+    saveSettings();
+    applyLook();
+    renderLook();
+}
+
+// ---------------------------------------------------------------- 存档大图
+
+/** 当前打开的对话的 key（必须和首页卡片用同一套） */
+function currentChatKey() {
+    const c = ctx();
+    const chatId = String(c.chatId || '');
+    if (!chatId) return '';
+    if (c.groupId) return `g:${c.groupId}::${chatId}`;
+    const character = (c.characters ?? [])[c.characterId];
+    if (!character?.avatar) return '';
+    return `c:${character.avatar}::${chatId}`;
+}
+
+function noteImage(key) {
+    const path = settings().images[key] || '';
+    // 存在服务器上的是相对路径（user/images/xxx.png），这里转成可直接引用的 URL
+    return path ? `/${String(path).replace(/^\/+/, '')}` : '';
+}
+
+function setNoteImage(key, path) {
+    const store = settings();
+    if (path) store.images[key] = path;
+    else delete store.images[key];
+    saveSettings();
+}
+
+function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || '').replace(/^data:[^;]+;base64,/, ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+function imageFormatOf(file) {
+    const type = String(file.type || '').toLowerCase();
+    if (type.includes('png')) return 'png';
+    if (type.includes('webp')) return 'webp';
+    if (type.includes('gif')) return 'gif';
+    return 'jpg';
+}
+
+function shortHash(text) {
+    let hash = 0;
+    for (let i = 0; i < text.length; i += 1) {
+        hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+    }
+    return hash.toString(36);
+}
+
+/** 上传到 ST 的 user/images 目录，返回相对路径（不落 localStorage） */
+async function uploadImage(file, chatKeyForName) {
+    const c = ctx();
+    const image = await fileToBase64(file);
+    const format = imageFormatOf(file);
+    const response = await fetch('/api/images/upload', {
+        method: 'POST',
+        headers: c.getRequestHeaders(),
+        body: JSON.stringify({
+            image,
+            format,
+            ch_name: `xhs-${shortHash(String(chatKeyForName || 'note'))}`,
+        }),
+    });
+    if (!response.ok) throw new Error(`upload ${response.status}`);
+    const data = await response.json();
+    return String(data.path || '');
+}
+
+/** 上传字体文件到 user/files，返回相对路径 */
+async function uploadFont(file) {
+    const c = ctx();
+    const data = await fileToBase64(file);
+    const ext = (String(file.name || '').split('.').pop() || 'ttf').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const allowed = ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? ext : 'ttf';
+    const response = await fetch('/api/files/upload', {
+        method: 'POST',
+        headers: c.getRequestHeaders(),
+        body: JSON.stringify({ name: `xhs-font-${Date.now()}.${allowed}`, data }),
+    });
+    if (!response.ok) throw new Error(`font upload ${response.status}`);
+    const result = await response.json();
+    return String(result.path || '');
+}
+
+function places() {
+    return settings().places;
+}
+
+function chatPlace(key) {
+    return settings().chatPlaces[key] || '';
+}
+
+function setChatPlace(key, place) {
+    const store = settings();
+    if (place) store.chatPlaces[key] = place;
+    else delete store.chatPlaces[key];
+    saveSettings();
+}
+
+function addPlace(name) {
+    const value = String(name || '').trim().slice(0, 12);
+    if (!value) return false;
+    const list = places();
+    if (list.includes(value)) return false;
+    list.push(value);
+    saveSettings();
+    return true;
+}
+
+function removePlace(name) {
+    const store = settings();
+    const index = store.places.indexOf(name);
+    if (index >= 0) store.places.splice(index, 1);
+    for (const [key, value] of Object.entries(store.chatPlaces)) {
+        if (value === name) delete store.chatPlaces[key];
+    }
+    saveSettings();
+}
+
+function limitFor(tab) {
+    return settings().limits[tab] ?? DEFAULT_LIMITS[tab];
+}
+
+function bumpLimit(tab, delta) {
+    const store = settings();
+    const next = Math.max(4, Math.min(60, (store.limits[tab] ?? DEFAULT_LIMITS[tab]) + delta));
+    store.limits[tab] = next;
+    saveSettings();
+    return next;
+}
+
+function saveSettings() {
+    try {
+        ctx().saveSettingsDebounced();
+    } catch (error) {
+        console.warn('[XHS] 保存设置失败', error);
+    }
+}
+
+function isFavorite(key) {
+    return Object.prototype.hasOwnProperty.call(settings().favorites, key);
+}
+
+function toggleFavorite(key) {
+    const s = settings();
+    if (isFavorite(key)) {
+        delete s.favorites[key];
+    } else {
+        s.favorites[key] = Date.now();
+    }
+    saveSettings();
+}
+
+function favoriteCount() {
+    return Object.keys(settings().favorites).length;
+}
+
+// ---------------------------------------------------------------- chat data
+
+function chatKey(item) {
+    const owner = item.group ? `g:${item.group}` : `c:${item.avatar}`;
+    return `${owner}::${item.chatId}`;
+}
+
+/** 原生自动命名是 2026-11-11@14h13m06s735ms，直接显示太丑 */
+function prettyName(chatId) {
+    const match = chatId.match(/^(\d{4})-(\d{2})-(\d{2})@/);
+    if (match) return `新对话 · ${match[2]}-${match[3]}`;
+    return chatId;
+}
+
+function formatDate(value) {
+    if (!value) return '最近对话时间';
+    // last_mes 既可能是 mtimeMs（数字），也可能是 ISO 字符串
+    const then = typeof value === 'number' ? new Date(value) : new Date(String(value));
+    if (Number.isNaN(then.getTime())) return '最近对话时间';
+    const diff = Date.now() - then.getTime();
+    const minute = 60 * 1000;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+    if (diff < 5 * minute) return '刚刚';
+    if (diff < hour) return `${Math.floor(diff / minute)} 分钟前`;
+    if (diff < day) return `${Math.floor(diff / hour)} 小时前`;
+    if (diff < 2 * day) return '昨天';
+    if (diff < 7 * day) return `${Math.floor(diff / day)} 天前`;
+    const sameYear = then.getFullYear() === new Date().getFullYear();
+    const pad = n => String(n).padStart(2, '0');
+    return sameYear
+        ? `${pad(then.getMonth() + 1)}-${pad(then.getDate())}`
+        : `${then.getFullYear()}-${pad(then.getMonth() + 1)}-${pad(then.getDate())}`;
+}
+
+function normalize(raw) {
+    const c = ctx();
+    const chars = Array.isArray(c.characters) ? c.characters : [];
+    const groups = Array.isArray(c.groups) ? c.groups : [];
+    const character = raw.avatar ? chars.find(x => x.avatar === raw.avatar) : null;
+    const group = raw.group ? groups.find(x => x.id === raw.group) : null;
+    if (!character && !group) return null;
+
+    const owner = raw.avatar || raw.group || '';
+    // 原生 data-file / openCharacterChat 要的都是「不带 .jsonl」的对话名
+    const chatId = String(raw.file_name || '').replace(/(\.jsonl)+$/i, '');
+    const key = chatKey({ ...raw, chatId });
+    const lastMes = typeof raw.last_mes === 'number'
+        ? raw.last_mes
+        : Date.parse(String(raw.last_mes || '')) || 0;
+    return {
+        key,
+        file: raw.file_name,
+        chatId,
+        chatName: prettyName(chatId),
+        charName: character?.name || group?.name || '',
+        avatar: owner,
+        group: raw.group || '',
+        isGroup: Boolean(group),
+        lastMes,
+        dateText: formatDate(raw.last_mes),
+        cover: character && character.avatar && character.avatar !== 'none'
+            ? `characters/${encodeURIComponent(character.avatar)}`
+            : '',
+        thumb: character && character.avatar && character.avatar !== 'none'
+            ? `/thumbnail?type=avatar&file=${encodeURIComponent(character.avatar)}`
+            : '',
+        items: Number(raw.chat_items) || 0,
+        preview: String(raw.mes || ''),
+    };
+}
+
+async function loadChats() {
+    const c = ctx();
+    const max = Math.max(24, limitFor('discover'), limitFor('following'));
+    const response = await fetch('/api/chats/recent', {
+        method: 'POST',
+        headers: c.getRequestHeaders(),
+        body: JSON.stringify({ max, pinned: [] }),
+        cache: 'no-cache',
+    });
+    if (!response.ok) throw new Error(`recent chats ${response.status}`);
+    const list = await response.json();
+    if (!Array.isArray(list)) return [];
+    return list
+        .map(normalize)
+        .filter(Boolean)
+        .sort((a, b) => b.lastMes - a.lastMes);
+}
+
+async function refresh(force = false) {
+    if (state.loading) return;
+    if (state.loaded && !force) {
+        render();
+        return;
+    }
+    state.loading = true;
+    try {
+        state.chats = await loadChats();
+        state.loaded = true;
+        pruneFavorites();
+        // 新用户没有收藏时，直接落到「发现」，避免首屏空白
+        if (favoriteCount() === 0 && state.tab === 'following') state.tab = 'discover';
+        render();
+    } catch (error) {
+        console.warn('[XHS] 读取最近对话失败', error);
+        renderError();
+    } finally {
+        state.loading = false;
+    }
+}
+
+/** 清理指向已不存在对话的收藏（删档/改名后会留下死键） */
+function pruneFavorites() {
+    const alive = new Set(state.chats.map(chat => chat.key));
+    const store = settings().favorites;
+    let changed = false;
+    for (const key of Object.keys(store)) {
+        if (!alive.has(key)) {
+            delete store[key];
+            changed = true;
+        }
+    }
+    if (changed) saveSettings();
+}
+
+// ---------------------------------------------------------------- rendering
+
+const RATIOS = ['3 / 4'];
+
+function ratioFor() {
+    return RATIOS[0];
+}
+
+function visibleChats() {
+    let list = state.chats;
+    if (state.tab === 'following') {
+        list = list.filter(chat => isFavorite(chat.key));
+    }
+    if (state.filter) {
+        list = list.filter(chat => chat.avatar === state.filter);
+    }
+    return list;
+}
+
+function authorsOf(list) {
+    const seen = new Map();
+    for (const chat of list) {
+        if (!chat.avatar || seen.has(chat.avatar)) continue;
+        seen.set(chat.avatar, chat);
+    }
+    return [...seen.values()];
+}
+
+/** 全库角色（用于筛选器与地点），不受当前筛选影响 */
+function allAuthors() {
+    const seen = new Map();
+    for (const chat of state.chats) {
+        if (!chat.avatar || seen.has(chat.avatar)) continue;
+        seen.set(chat.avatar, { avatar: chat.avatar, name: chat.charName, thumb: chat.thumb || chat.cover });
+    }
+    return [...seen.values()];
+}
+
+const CHIP_LIMIT = 6;
+
+function renderAuthors(list) {
+    if (state.tab === 'place') {
+        const items = places().map(place => `<button class="xhs-chip ${state.place === place ? 'is-active' : ''}"
+            data-action="place-filter" data-place="${escapeHtml(place)}">${escapeHtml(place)}</button>`).join('');
+        return `<div class="xhs-chips">${items || '<span class="xhs-chip-empty">还没有地点</span>'}
+            <button class="xhs-chip-more" data-action="manage-place" title="管理地点"><i class="fa-solid fa-sliders"></i></button></div>`;
+    }
+    const authors = authorsOf(list).slice(0, 12);
+    if (!authors.length) return '';
+    if (state.tab === 'following') {
+        return `<div class="xhs-authors">${authors.map(author => `
+            <button class="xhs-author ${state.filter === author.avatar ? 'is-active' : ''}" data-avatar="${escapeHtml(author.avatar)}">
+                <span class="xhs-author-ring"><img src="${escapeHtml(author.thumb || author.cover)}" alt="" loading="lazy"></span>
+                <span class="xhs-author-name">${escapeHtml(author.charName)}</span>
+            </button>`).join('')}</div>`;
+    }
+    const shown = authorsOf(list).slice(0, CHIP_LIMIT);
+    return `<div class="xhs-chips">${shown.map(author => `
+        <button class="xhs-chip ${state.filter === author.avatar ? 'is-active' : ''}" data-avatar="${escapeHtml(author.avatar)}">${escapeHtml(author.charName)}</button>`).join('')}
+        <button class="xhs-chip-more" data-action="pick" title="更多角色"><i class="fa-solid fa-chevron-down"></i></button></div>`;
+}
+
+function renderCard(chat) {
+    const favorite = isFavorite(chat.key);
+    const place = chatPlace(chat.key);
+    const note = noteImage(chat.key);
+    const cover = note || chat.cover;
+    return `<article class="xhs-card" data-key="${escapeHtml(chat.key)}">
+        <div class="xhs-cover" style="--xhs-ratio:${ratioFor(chat.key)}">
+            ${cover
+                ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async" onerror="this.classList.add('is-broken');this.removeAttribute('src')">`
+                : ''}
+            <span class="xhs-cover-fallback">${escapeHtml((chat.charName || '?').slice(0, 1))}</span>
+            ${place ? `<span class="xhs-cover-place"><i class="fa-solid fa-location-dot"></i>${escapeHtml(place)}</span>` : ''}
+        </div>
+        <div class="xhs-body">
+            <button class="xhs-title" data-action="open"><span>${escapeHtml(chat.chatName)}</span></button>
+            <div class="xhs-meta">
+                <img class="xhs-mini-avatar" src="${escapeHtml(chat.thumb || chat.cover)}" alt="" loading="lazy">
+                <div class="xhs-who">
+                    <span class="xhs-who-name">${escapeHtml(chat.charName)}</span>
+                    <small class="xhs-who-time">${escapeHtml(chat.dateText)}</small>
+                </div>
+                <button class="xhs-fav ${favorite ? 'is-fav' : ''}" data-action="fav" aria-pressed="${favorite}" title="收藏">
+                    <i class="fa-${favorite ? 'solid' : 'regular'} fa-heart"></i>
+                </button>
+            </div>
+        </div>
+    </article>`;
+}
+
+function renderEmpty() {
+    if (state.place) {
+        return `<div class="xhs-empty">
+            <i class="fa-solid fa-location-dot"></i>
+            <p>「${escapeHtml(state.place)}」下还没有对话</p>
+            <small>长按任意卡片，给它设置地点</small>
+            <button class="xhs-empty-action" data-action="clear-place">看全部地点</button>
+        </div>`;
+    }
+    if (state.tab === 'place') {
+        return `<div class="xhs-empty">
+            <i class="fa-solid fa-location-dot"></i>
+            <p>还没有设置地点的对话</p>
+            <small>长按任意卡片，给它设置一个地点</small>
+            <button class="xhs-empty-action" data-action="manage-place">管理地点</button>
+        </div>`;
+    }
+    if (state.tab === 'following') {
+        const any = favoriteCount();
+        return `<div class="xhs-empty">
+            <i class="fa-regular fa-heart"></i>
+            <p>${any ? '当前筛选下没有收藏的对话' : '还没有收藏的对话'}</p>
+            <small>在「发现」里点亮爱心，对话就会出现在这里</small>
+            ${any ? '' : '<button class="xhs-empty-action" data-action="discover">去发现</button>'}
+        </div>`;
+    }
+    return `<div class="xhs-empty">
+        <i class="fa-regular fa-comment-dots"></i>
+        <p>还没有对话</p>
+        <small>先在一个角色身上开始聊天吧</small>
+    </div>`;
+}
+
+function render() {
+    const grid = document.querySelector('#xhs-app .xhs-grid');
+    const authors = document.querySelector('#xhs-app .xhs-authors-slot');
+    if (!grid || !authors) return;
+    let base;
+    if (state.tab === 'following') {
+        base = state.chats.filter(chat => isFavorite(chat.key));
+    } else if (state.tab === 'place') {
+        base = state.chats.filter(chat => chatPlace(chat.key));
+        if (state.place) base = base.filter(chat => chatPlace(chat.key) === state.place);
+    } else {
+        base = state.chats;
+    }
+    base = base.slice(0, limitFor(state.tab === 'following' ? 'following' : 'discover'));
+    const list = state.filter ? base.filter(chat => chat.avatar === state.filter) : base;
+    authors.innerHTML = renderAuthors(base);
+    grid.innerHTML = list.length ? list.map(renderCard).join('') : renderEmpty();
+    document.querySelectorAll('#xhs-topbar .xhs-tab').forEach(tab => {
+        tab.classList.toggle('is-active', tab.dataset.tab === state.tab);
+        if (tab.dataset.tab === 'place') {
+            // 选过的城市一直留在「地点」栏上，切到别的页面也不还原
+            tab.textContent = state.place || '地点';
+            tab.classList.toggle('is-city', Boolean(state.place));
+        }
+    });
+}
+
+function switchTab(next) {
+    if (!['following', 'discover', 'place'].includes(next)) return;
+    if (next === state.tab) return;
+    state.tab = next;
+    state.filter = null;
+    render();
+    document.querySelector('#xhs-app .xhs-scroll')?.scrollTo({ top: 0 });
+}
+
+function renderError() {
+    const grid = document.querySelector('#xhs-app .xhs-grid');
+    if (!grid) return;
+    grid.innerHTML = `<div class="xhs-empty">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <p>读取最近对话失败</p>
+        <button class="xhs-empty-action" data-action="retry">重试</button>
+    </div>`;
+}
+
+// ---------------------------------------------------------------- sheets
+
+function openSheet(id) {
+    document.querySelectorAll('#xhs-app .xhs-sheet.is-open').forEach(el => el.classList.remove('is-open'));
+    const sheet = document.getElementById(id);
+    if (!sheet) return;
+    if (id === 'xhs-picker') renderPicker();
+    if (id === 'xhs-places') renderPlaces();
+    sheet.classList.add('is-open');
+}
+
+function closeSheets() {
+    document.querySelectorAll('#xhs-app .xhs-sheet.is-open').forEach(el => el.classList.remove('is-open'));
+}
+
+function renderPicker() {
+    const body = document.getElementById('xhs-picker-body');
+    if (!body) return;
+    const list = allAuthors();
+    body.innerHTML = `<button class="xhs-pill ${state.filter ? '' : 'is-active'}" data-action="filter" data-avatar="">全部角色</button>`
+        + list.map(author => `<button class="xhs-pill ${state.filter === author.avatar ? 'is-active' : ''}"
+            data-action="filter" data-avatar="${escapeHtml(author.avatar)}">${escapeHtml(author.name)}</button>`).join('');
+}
+
+function renderPlaces() {
+    const mine = document.getElementById('xhs-places-mine');
+    if (!mine) return;
+    const counts = {};
+    for (const chat of state.chats) {
+        const place = chatPlace(chat.key);
+        if (place) counts[place] = (counts[place] || 0) + 1;
+    }
+    const list = places();
+    mine.innerHTML = list.length
+        ? list.map(place => `<span class="xhs-pill ${state.place === place ? 'is-active' : ''}">
+                <button class="xhs-pill-main" data-action="place-filter" data-place="${escapeHtml(place)}">
+                    ${escapeHtml(place)}${counts[place] ? `<small>${counts[place]}</small>` : ''}
+                </button>
+                <button class="xhs-pill-x" data-action="place-remove" data-place="${escapeHtml(place)}"><i class="fa-solid fa-xmark"></i></button>
+            </span>`).join('')
+        : '<p class="xhs-pill-empty">还没有地点，下面加一个</p>';
+    document.querySelectorAll('#xhs-places [data-limit]').forEach(node => {
+        const value = limitFor(node.dataset.limit);
+        if (node.value !== String(value)) node.value = value;
+    });
+}
+
+function renderAssign(key) {
+    const body = document.getElementById('xhs-assign-body');
+    if (!body) return;
+    body.dataset.key = key;
+    const current = chatPlace(key);
+    const options = ['', ...places()];
+    body.innerHTML = options.map(place => `<button class="xhs-pill ${current === place ? 'is-active' : ''}"
+            data-action="set-place" data-place="${escapeHtml(place)}">${place ? escapeHtml(place) : '无地点'}</button>`).join('')
+        + (places().length ? '' : '<p class="xhs-pill-empty">还没有地点，先到「地点」里添加</p>');
+}
+
+function openAssign(key) {
+    if (!key) return;
+    renderAssign(key);
+    openSheet('xhs-assign');
+}
+
+// ---------------------------------------------------------------- 卡片长按菜单（地点 / 重命名 / 删除）
+
+function buildCardMenu() {
+    if (document.getElementById('xhs-cardmenu')) return;
+    const menu = document.createElement('div');
+    menu.id = 'xhs-cardmenu';
+    menu.innerHTML = `
+        <div class="xhs-cm2-mask" data-card="close"></div>
+        <section class="xhs-cm2-panel">
+            <header class="xhs-cm2-head"><span class="xhs-cm2-title">存档</span></header>
+            <div class="xhs-cm2-body"></div>
+        </section>`;
+    document.body.appendChild(menu);
+    menu.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const action = target.closest('[data-card]')?.dataset.card;
+        if (!action) return;
+        try {
+            handleCardMenu(action, target);
+        } catch (error) {
+            reportError(error);
+        }
+    });
+}
+
+function openCardMenu(key) {
+    const chat = state.chats.find(item => item.key === key);
+    if (!chat) return;
+    buildCardMenu();
+    renderCardMenu(chat, 'root');
+    const menu = document.getElementById('xhs-cardmenu');
+    menu.dataset.key = key;
+    menu.classList.add('is-open');
+}
+
+function closeCardMenu() {
+    const menu = document.getElementById('xhs-cardmenu');
+    menu?.classList.remove('is-open');
+    if (menu) delete menu.dataset.key;
+}
+
+function currentCard() {
+    const menu = document.getElementById('xhs-cardmenu');
+    const key = menu?.dataset.key || '';
+    return state.chats.find(item => item.key === key) || null;
+}
+
+function renderCardMenu(chat, mode) {
+    const menu = document.getElementById('xhs-cardmenu');
+    if (!menu) return;
+    const title = menu.querySelector('.xhs-cm2-title');
+    const body = menu.querySelector('.xhs-cm2-body');
+    const name = chat.chatName || chat.chatId;
+    if (title.textContent !== name) title.textContent = name;
+
+    if (mode === 'rename') {
+        body.innerHTML = `
+            <input class="xhs-cm2-input" type="text" maxlength="60" value="${escapeHtml(name)}" autocomplete="off">
+            <div class="xhs-cm2-actions">
+                <button class="xhs-cm2-btn" data-card="cancel">取消</button>
+                <button class="xhs-cm2-btn is-primary" data-card="rename-save">保存</button>
+            </div>`;
+        const input = body.querySelector('.xhs-cm2-input');
+        setTimeout(() => {
+            input?.focus();
+            input?.select?.();
+        }, 60);
+        input?.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                body.querySelector('[data-card="rename-save"]')?.click();
+            }
+        });
+        return;
+    }
+
+    if (mode === 'delete') {
+        body.innerHTML = `
+            <p class="xhs-cm2-note">删除「${escapeHtml(name)}」？聊天记录会一起删掉，不能恢复。</p>
+            <div class="xhs-cm2-actions">
+                <button class="xhs-cm2-btn" data-card="cancel">取消</button>
+                <button class="xhs-cm2-btn is-danger" data-card="delete-do">删除</button>
+            </div>`;
+        return;
+    }
+
+    body.innerHTML = `
+        <button class="xhs-cm2-item" data-card="place"><i class="fa-solid fa-location-dot"></i>设置地点</button>
+        <button class="xhs-cm2-item" data-card="rename"><i class="fa-solid fa-pen"></i>重命名</button>
+        ${noteImage(chat.key) ? '<button class="xhs-cm2-item" data-card="image-clear"><i class="fa-solid fa-image"></i>移除大图</button>' : ''}
+        <button class="xhs-cm2-item is-danger" data-card="delete"><i class="fa-solid fa-trash-can"></i>删除</button>
+        <button class="xhs-cm2-item" data-card="close">取消</button>`;
+}
+
+async function handleCardMenu(action, target) {
+    const chat = currentCard();
+    if (action === 'close') {
+        closeCardMenu();
+        return;
+    }
+    if (!chat) return;
+    if (action === 'cancel') {
+        renderCardMenu(chat, 'root');
+        return;
+    }
+    if (action === 'place') {
+        closeCardMenu();
+        openAssign(chat.key);
+        return;
+    }
+    if (action === 'rename') {
+        renderCardMenu(chat, 'rename');
+        return;
+    }
+    if (action === 'delete') {
+        renderCardMenu(chat, 'delete');
+        return;
+    }
+    if (action === 'image-clear') {
+        setNoteImage(chat.key, '');
+        state.loaded = false;
+        void refresh(true);
+        closeCardMenu();
+        return;
+    }
+    if (action === 'rename-save') {
+        const value = target.closest('#xhs-cardmenu')?.querySelector('.xhs-cm2-input')?.value || '';
+        const ok = await renameSavedChat(chat, value);
+        if (ok) closeCardMenu();
+        return;
+    }
+    if (action === 'delete-do') {
+        target.closest('.xhs-cm2-btn')?.setAttribute('disabled', 'disabled');
+        const ok = await deleteSavedChat(chat);
+        if (ok) closeCardMenu();
+    }
+}
+
+/** 改存档名：走原生 /api/chats/rename，并把收藏/地点/大图迁移到新 key */
+async function renameSavedChat(chat, value) {
+    const c = ctx();
+    const next = String(value || '').trim();
+    if (!next || next === chat.chatId) return false;
+    try {
+        const response = await fetch('/api/chats/rename', {
+            method: 'POST',
+            headers: c.getRequestHeaders(),
+            body: JSON.stringify({
+                is_group: chat.isGroup,
+                avatar_url: chat.group ? undefined : chat.avatar,
+                original_file: `${chat.chatId}.jsonl`,
+                renamed_file: `${next}.jsonl`,
+            }),
+        });
+        if (!response.ok) throw new Error(`rename ${response.status}`);
+        const data = await response.json();
+        if (data?.error) throw new Error('rename failed');
+        const finalName = data?.sanitizedFileName || next;
+
+        // settings 里的键跟着搬
+        const owner = chat.isGroup ? `g:${chat.group}` : `c:${chat.avatar}`;
+        const oldKey = `${owner}::${chat.chatId}`;
+        const newKey = `${owner}::${finalName}`;
+        const store = settings();
+        for (const bucket of [store.favorites, store.chatPlaces, store.images]) {
+            if (bucket[oldKey] === undefined) continue;
+            bucket[newKey] = bucket[oldKey];
+            delete bucket[oldKey];
+        }
+        saveSettings();
+        state.loaded = false;
+        await refresh(true);
+        return true;
+    } catch (error) {
+        console.warn('[XHS] 重命名失败', error);
+        globalThis.toastr?.error?.('重命名失败');
+        return false;
+    }
+}
+
+/** 删除存档：走原生 /api/chats/delete */
+async function deleteSavedChat(chat) {
+    const c = ctx();
+    if (chat.isGroup) {
+        globalThis.toastr?.warning?.('群聊存档请在「角色设定管理」里删除');
+        return false;
+    }
+    try {
+        const response = await fetch('/api/chats/delete', {
+            method: 'POST',
+            headers: c.getRequestHeaders(),
+            body: JSON.stringify({
+                chatfile: `${chat.chatId}.jsonl`,
+                avatar_url: chat.avatar,
+            }),
+        });
+        if (!response.ok) throw new Error(`delete ${response.status}`);
+        const store = settings();
+        delete store.favorites[chat.key];
+        delete store.chatPlaces[chat.key];
+        delete store.images[chat.key];
+        saveSettings();
+        state.loaded = false;
+        await refresh(true);
+        // 删的就是当前打开的对话：刷新一下原生状态，别让它指向不存在的文件
+        try {
+            if (String(c.getCurrentChatId?.() || '') === chat.chatId) await c.reloadCurrentChat?.();
+        } catch { /* ignore */ }
+        return true;
+    } catch (error) {
+        console.warn('[XHS] 删除失败', error);
+        globalThis.toastr?.error?.('删除失败');
+        return false;
+    }
+}
+
+// ---------------------------------------------------------------- 主楼大图
+
+function buildNoteImageInput() {
+    if (document.getElementById('xhs-note-file')) return;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.id = 'xhs-note-file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', onNoteImagePicked);
+}
+
+function openNoteImagePicker() {
+    buildNoteImageInput();
+    const input = document.getElementById('xhs-note-file');
+    if (!input) return;
+    input.value = '';
+    input.click();
+}
+
+async function onNoteImagePicked(event) {
+    const input = event.target;
+    const file = input?.files?.[0];
+    if (!file) return;
+    const key = currentChatKey();
+    if (!key) {
+        globalThis.toastr?.warning?.('先打开一个存档再设置图片');
+        return;
+    }
+    try {
+        globalThis.toastr?.info?.('正在上传图片…');
+        const path = await uploadImage(file, key);
+        if (!path) throw new Error('上传失败');
+        setNoteImage(key, path);
+        decorateNoteImage();
+        state.loaded = false;
+        void refresh(true);
+        globalThis.toastr?.success?.('图片已设置');
+    } catch (error) {
+        console.warn('[XHS] 图片上传失败', error);
+        globalThis.toastr?.error?.('图片上传失败');
+    } finally {
+        if (input) input.value = '';
+    }
+}
+
+/** 主楼文字上面的图片位（没有图就显示一个「添加图片」块） */
+function decorateNoteImage() {
+    if (!document.body.classList.contains('xhs-chat')) return;
+    const block = document.querySelector('#chat .mes[mesid="0"] .mes_block');
+    if (!block) return;
+    const key = currentChatKey();
+    const src = key ? noteImage(key) : '';
+    let node = block.querySelector('.xhs-note-image');
+    if (!node) {
+        node = document.createElement('div');
+        node.className = 'xhs-note-image';
+        node.dataset.xhs = 'note-image';
+        const bar = block.querySelector('.xhs-author-bar');
+        if (bar && bar.nextSibling) block.insertBefore(node, bar.nextSibling);
+        else block.insertBefore(node, block.firstChild);
+    }
+    if (node.dataset.src !== src) {
+        node.dataset.src = src;
+        node.classList.toggle('is-empty', !src);
+        node.innerHTML = src
+            ? `<img src="${escapeHtml(src)}" alt="存档大图">`
+            : '<span class="xhs-note-image-add"><i class="fa-solid fa-image"></i>添加图片</span>';
+    }
+}
+
+// ---------------------------------------------------------------- 长按设置地点
+
+let pressTimer = 0;
+let pressOrigin = null;
+let pressKey = '';
+let longPressFired = false;
+
+function bindLongPress(app) {
+    app.addEventListener('pointerdown', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        const card = target?.closest('.xhs-card');
+        if (!card || target.closest('.xhs-fav')) return;
+        pressKey = card.dataset.key || '';
+        pressOrigin = { x: event.clientX, y: event.clientY };
+        if (DEBUG) showDebug(`press ${pressKey}`);
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => {
+            longPressFired = true;
+            openCardMenu(pressKey);
+        }, 520);
+    });
+    app.addEventListener('pointermove', event => {
+        if (!pressOrigin) return;
+        if (Math.hypot(event.clientX - pressOrigin.x, event.clientY - pressOrigin.y) > 12) {
+            clearTimeout(pressTimer);
+            pressOrigin = null;
+        }
+    });
+    const stop = () => {
+        clearTimeout(pressTimer);
+        pressOrigin = null;
+    };
+    app.addEventListener('pointerup', stop);
+    app.addEventListener('pointercancel', stop);
+    app.addEventListener('contextmenu', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        const card = target?.closest('.xhs-card');
+        if (!card) return;
+        event.preventDefault();
+        openCardMenu(card.dataset.key || '');
+    });
+}
+
+// ---------------------------------------------------------------- actions
+
+/**
+ * 优先复用原生卡片的点击：原生处理函数已经包含 selectCharacterById /
+ * setActiveCharacter / 失败提示等全套逻辑，比自己重写稳。
+ * 原生列表被 ST-Archive 隐藏也仍然在 DOM 里，且监听器还在。
+ */
+function findNativeCard(chat) {
+    const nodes = document.querySelectorAll('#chat .recentChatList .recentChat');
+    for (const node of nodes) {
+        // 原生 data-file 是「不带 .jsonl」的对话名
+        if (node.getAttribute('data-file') !== chat.chatId) continue;
+        if (chat.group) {
+            if (node.getAttribute('data-group') === chat.group) return node;
+        } else if (node.getAttribute('data-avatar') === chat.avatar) {
+            return node;
+        }
+    }
+    return null;
+}
+
+async function openChat(chat) {
+    const native = findNativeCard(chat);
+    if (native) {
+        native.click();
+        return;
+    }
+    const c = ctx();
+    try {
+        if (chat.isGroup) {
+            await c.openGroupChat?.(chat.group, chat.chatId);
+            return;
+        }
+        const index = (c.characters ?? []).findIndex(item => item.avatar === chat.avatar);
+        if (index === -1) {
+            console.warn('[XHS] 找不到角色', chat.avatar);
+            return;
+        }
+        await c.selectCharacterById(index);
+        if (c.getCurrentChatId?.() === chat.chatId) return;
+        await c.openCharacterChat(chat.chatId);
+    } catch (error) {
+        console.warn('[XHS] 打开对话失败', error);
+        reportError(error);
+    }
+}
+
+function openNativeCharacterPanel() {
+    openNativeDrawer('rightNavHolder');
+}
+
+/**
+ * 「关注」= 当前角色编辑。
+ * 原生 #rm_button_selected_ch 只负责填表单，不会把抽屉打开，所以顺序必须是：
+ * 先开角色设定管理，再点它跳到编辑态。
+ */
+function openCharacterEdit() {
+    openNativeDrawer('rightNavHolder');
+    const entry = document.getElementById('rm_button_selected_ch');
+    if (entry) {
+        entry.click();
+        return;
+    }
+    openNativeCharacterPanel();
+}
+
+function onAppClick(event) {
+    try {
+        handleAppClick(event);
+    } catch (error) {
+        reportError(error);
+    }
+}
+
+function handleAppClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (DEBUG) showDebug(`click ${target.className || target.tagName}`);
+
+    const action = target.closest('[data-action]')?.dataset.action;
+    const card = target.closest('.xhs-card');
+    const avatar = target.closest('[data-avatar]')?.dataset.avatar ?? null;
+    const place = target.closest('[data-place]')?.dataset.place ?? '';
+
+    if (longPressFired) {
+        longPressFired = false;
+        return;
+    }
+    if (action === 'pick') {
+        openSheet('xhs-picker');
+        return;
+    }
+    if (action === 'close-sheet') {
+        closeSheets();
+        return;
+    }
+    if (action === 'filter') {
+        state.filter = avatar || null;
+        closeSheets();
+        render();
+        return;
+    }
+    if (action === 'place-filter') {
+        state.place = state.place === place ? '' : place;
+        if (state.tab !== 'place') state.tab = 'place';
+        closeSheets();
+        render();
+        return;
+    }
+    if (action === 'manage-place') {
+        openSheet('xhs-places');
+        return;
+    }
+    if (action === 'reset-place') {
+        state.place = '';
+        renderPlaces();
+        render();
+        return;
+    }
+    if (action === 'place-remove') {
+        removePlace(place);
+        renderPlaces();
+        render();
+        return;
+    }
+    if (action === 'add-place') {
+        const input = document.getElementById('xhs-place-input');
+        if (input && addPlace(input.value)) {
+            input.value = '';
+            renderPlaces();
+        }
+        return;
+    }
+    if (action === 'limit') {
+        const tab = target.closest('[data-tab]')?.dataset.tab;
+        const delta = Number(target.closest('[data-delta]')?.dataset.delta) || 0;
+        if (tab === 'discover' || tab === 'following') {
+            bumpLimit(tab, delta);
+            if (state.chats.length < Math.max(limitFor('discover'), limitFor('following'))) {
+                state.loaded = false;
+                void refresh(true);
+            }
+            renderPlaces();
+            render();
+        }
+        return;
+    }
+    if (action === 'set-place') {
+        const key = document.getElementById('xhs-assign-body')?.dataset.key || '';
+        setChatPlace(key, place);
+        closeSheets();
+        render();
+        return;
+    }
+    if (action === 'fav' && card) {
+        toggleFavorite(card.dataset.key);
+        render();
+        return;
+    }
+    // 整张卡片都可点开（设计稿写的是「点击对话名」，但只让标题可点会让用户觉得点不动）
+    if (card) {
+        const chat = state.chats.find(item => item.key === card.dataset.key);
+        if (chat) void openChat(chat);
+        return;
+    }
+    const author = target.closest('.xhs-author, .xhs-chip');
+    if (author) {
+        const next = author.dataset.avatar || null;
+        state.filter = state.filter === next ? null : next;
+        render();
+        return;
+    }
+    if (action === 'discover') {
+        state.tab = 'discover';
+        render();
+        return;
+    }
+    if (action === 'clear-place') {
+        state.place = '';
+        render();
+        return;
+    }
+    if (action === 'retry') {
+        void refresh(true);
+    }
+}
+
+function onSearchInput(event) {
+    const value = String(event.target.value || '').trim().toLowerCase();
+    const grid = document.querySelector('#xhs-app .xhs-grid');
+    if (!grid) return;
+    const list = visibleChats().filter(chat => !value
+        || chat.chatName.toLowerCase().includes(value)
+        || chat.charName.toLowerCase().includes(value));
+    grid.innerHTML = list.length ? list.map(renderCard).join('') : renderEmpty();
+}
+
+// ---------------------------------------------------------------- chrome
+
+function buildTopbar() {
+    if (document.getElementById('xhs-topbar')) return;
+    const topBar = document.getElementById('top-bar');
+    if (!topBar) return;
+    const bar = document.createElement('div');
+    bar.id = 'xhs-topbar';
+    bar.innerHTML = `
+        <button class="xhs-bar-button" data-bar="menu" title="菜单"><i class="xhs-ico-back fa-solid fa-bars"></i><i class="xhs-ico-x fa-solid fa-xmark"></i></button>
+        <span class="xhs-page-title"></span>
+        <nav class="xhs-tabs">
+            <button class="xhs-tab is-active" data-tab="following">关注</button>
+            <button class="xhs-tab" data-tab="discover">发现</button>
+            <button class="xhs-tab" data-tab="place">地点</button>
+        </nav>
+        <button class="xhs-bar-button" data-bar="search" title="搜索"><i class="fa-solid fa-magnifying-glass"></i></button>
+        <div class="xhs-search">
+            <input type="search" placeholder="搜索对话 / 角色" enterkeyhint="search">
+            <button class="xhs-search-cancel" data-bar="cancel">取消</button>
+        </div>`;
+    topBar.appendChild(bar);
+
+    bar.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        if (DEBUG) showDebug(`bar ${target.className || target.tagName}`);
+        const tab = target.closest('.xhs-tab');
+        if (tab) {
+            // 再点一次当前城市标签 = 取消筛选
+            if (tab.dataset.tab === 'place' && state.tab === 'place' && state.place) {
+                state.place = '';
+                render();
+                return;
+            }
+            switchTab(tab.dataset.tab);
+            return;
+        }
+        if (target.closest('[data-bar="menu"]')) {
+            onMenuPress();
+            return;
+        }
+        if (target.closest('[data-bar="cancel"]')) {
+            closeSearch();
+            return;
+        }
+        if (target.closest('[data-bar="search"]')) {
+            bar.classList.toggle('is-searching');
+            const input = bar.querySelector('.xhs-search input');
+            if (bar.classList.contains('is-searching')) input?.focus();
+            else closeSearch();
+        }
+    });
+    bar.querySelector('.xhs-search input')?.addEventListener('input', onSearchInput);
+    bar.querySelector('.xhs-search input')?.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeSearch();
+    });
+}
+
+function closeSearch() {
+    const bar = document.getElementById('xhs-topbar');
+    if (!bar) return;
+    bar.classList.remove('is-searching');
+    const input = bar.querySelector('.xhs-search input');
+    if (input) {
+        input.value = '';
+        input.blur();
+    }
+    render();
+}
+
+function syncPlaceholder() {
+    const textarea = document.getElementById('send_textarea');
+    if (!textarea) return;
+    if (textarea.getAttribute('connected_text') !== PLACEHOLDER_TEXT) {
+        textarea.setAttribute('connected_text', PLACEHOLDER_TEXT);
+    }
+    if (textarea.getAttribute('no_connection_text') !== PLACEHOLDER_TEXT) {
+        textarea.setAttribute('no_connection_text', PLACEHOLDER_TEXT);
+    }
+    if (textarea.placeholder !== PLACEHOLDER_TEXT) {
+        textarea.placeholder = PLACEHOLDER_TEXT;
+    }
+    // 部分 Chromium 不会因为 placeholder 变化重绘，强制抖一下透明层
+    const previous = textarea.style.opacity;
+    textarea.style.opacity = '0.999';
+    void textarea.offsetHeight;
+    textarea.style.opacity = previous;
+}
+
+const placeholderWatched = new WeakSet();
+
+/** 一次属性监听（不是轮询）：原生/i18n 改写 placeholder 时立刻改回 */
+function ensurePlaceholderWatch() {
+    const textarea = document.getElementById('send_textarea');
+    if (!textarea) return;
+    if (!placeholderWatched.has(textarea)) {
+        placeholderWatched.add(textarea);
+        new MutationObserver(() => syncPlaceholder())
+            .observe(textarea, { attributes: true, attributeFilter: ['placeholder'] });
+    }
+    syncPlaceholder();
+}
+
+function buildApp() {
+    if (document.getElementById('xhs-app')) return;
+    const sheld = document.getElementById('sheld');
+    if (!sheld) return;
+    const app = document.createElement('div');
+    app.id = 'xhs-app';
+    app.innerHTML = `
+        <div class="xhs-scroll">
+            <div class="xhs-authors-slot"></div>
+            <div class="xhs-grid"></div>
+        </div>
+        <div class="xhs-sheet" id="xhs-picker">
+            <div class="xhs-sheet-mask" data-action="close-sheet"></div>
+            <section class="xhs-sheet-panel">
+                <header class="xhs-sheet-head">
+                    <strong>选择角色</strong>
+                    <button class="xhs-sheet-close" data-action="close-sheet"><i class="fa-solid fa-xmark"></i></button>
+                </header>
+                <div class="xhs-sheet-body">
+                    <div class="xhs-pillgrid" id="xhs-picker-body"></div>
+                </div>
+            </section>
+        </div>
+        <div class="xhs-sheet" id="xhs-places">
+            <div class="xhs-sheet-mask" data-action="close-sheet"></div>
+            <section class="xhs-sheet-panel">
+                <header class="xhs-sheet-head">
+                    <strong>地点</strong>
+                    <button class="xhs-sheet-link" data-action="reset-place">恢复默认</button>
+                    <button class="xhs-sheet-close" data-action="close-sheet"><i class="fa-solid fa-xmark"></i></button>
+                </header>
+                <div class="xhs-sheet-body">
+                    <h4 class="xhs-sheet-title">我的地点 <small>点一下只看这个城市</small></h4>
+                    <div class="xhs-pillgrid" id="xhs-places-mine"></div>
+                    <div class="xhs-place-add">
+                        <input id="xhs-place-input" type="text" maxlength="12" placeholder="添加地点，例如 北京" autocomplete="off">
+                        <button data-action="add-place"><i class="fa-solid fa-plus"></i>添加</button>
+                    </div>
+                    <h4 class="xhs-sheet-title">渲染上限 <small>各栏最多显示几张</small></h4>
+                    <div class="xhs-limits">
+                        <div class="xhs-limit">
+                            <span>发现</span>
+                            <button data-action="limit" data-tab="discover" data-delta="-4">−</button>
+                            <input class="xhs-limit-input" data-limit="discover" type="number" min="4" max="60" step="4" inputmode="numeric" value="24">
+                            <button data-action="limit" data-tab="discover" data-delta="4">+</button>
+                        </div>
+                        <div class="xhs-limit">
+                            <span>关注</span>
+                            <button data-action="limit" data-tab="following" data-delta="-4">−</button>
+                            <input class="xhs-limit-input" data-limit="following" type="number" min="4" max="60" step="4" inputmode="numeric" value="12">
+                            <button data-action="limit" data-tab="following" data-delta="4">+</button>
+                        </div>
+                    </div>
+                    <p class="xhs-sheet-note">长按任意卡片，可以给它设置地点</p>
+                </div>
+            </section>
+        </div>
+        <div class="xhs-sheet" id="xhs-assign">
+            <div class="xhs-sheet-mask" data-action="close-sheet"></div>
+            <section class="xhs-sheet-panel">
+                <header class="xhs-sheet-head">
+                    <strong>设置地点</strong>
+                    <button class="xhs-sheet-close" data-action="close-sheet"><i class="fa-solid fa-xmark"></i></button>
+                </header>
+                <div class="xhs-sheet-body">
+                    <div class="xhs-pillgrid" id="xhs-assign-body"></div>
+                </div>
+            </section>
+        </div>`;
+    const form = document.getElementById('form_sheld');
+    if (form) sheld.insertBefore(app, form);
+    else sheld.appendChild(app);
+
+    app.addEventListener('click', onAppClick);
+    app.querySelector('#xhs-place-input')?.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        const button = app.querySelector('#xhs-places [data-action="add-place"]');
+        button?.click();
+    });
+    app.addEventListener('change', event => {
+        const input = event.target instanceof Element ? event.target.closest('.xhs-limit-input') : null;
+        if (!input) return;
+        const tab = input.dataset.limit;
+        if (tab !== 'discover' && tab !== 'following') return;
+        const raw = Number(input.value);
+        const value = Number.isFinite(raw) ? Math.max(4, Math.min(60, Math.round(raw))) : limitFor(tab);
+        settings().limits[tab] = value;
+        saveSettings();
+        input.value = String(value);
+        render();
+        if (state.chats.length < Math.max(limitFor('discover'), limitFor('following'))) {
+            state.loaded = false;
+            void refresh(true);
+        }
+    });
+    bindLongPress(app);
+}
+
+// ---------------------------------------------------------------- mode
+
+function buildChatbar() {
+    if (document.getElementById('xhs-chatbar')) return;
+    const topBar = document.getElementById('top-bar');
+    if (!topBar) return;
+    const bar = document.createElement('div');
+    bar.id = 'xhs-chatbar';
+    bar.innerHTML = `
+        <button class="xhs-cb-side" data-chat="back" title="侧边栏">
+            <i class="xhs-ico-back fa-solid fa-chevron-left"></i>
+            <i class="xhs-ico-x fa-solid fa-xmark"></i>
+            <img class="xhs-chat-avatar" alt="">
+            <span class="xhs-chat-name">角色</span>
+        </button>
+        <span class="xhs-page-title"></span>
+        <button class="xhs-cb-follow" data-chat="edit">关注</button>
+        <button class="xhs-cb-more" data-chat="more" title="转发"><i class="fa-solid fa-arrow-up-from-bracket"></i></button>`;
+    topBar.appendChild(bar);
+
+    bar.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        const action = target?.closest('[data-chat]')?.dataset.chat;
+        if (action === 'back') {
+            // 左箭头 = 一级返回：抽屉开着先关抽屉，否则打开侧栏（设计稿如此）
+            onMenuPress();
+            return;
+        }
+        if (action === 'edit') {
+            // 关注 = 编辑当前角色
+            openCharacterEdit();
+            return;
+        }
+        if (action === 'more') {
+            openChatMenu();
+        }
+    });
+}
+
+function buildChatMenu() {
+    if (document.getElementById('xhs-chatmenu')) return;
+    const sheld = document.getElementById('sheld');
+    if (!sheld) return;
+    const menu = document.createElement('div');
+    menu.id = 'xhs-chatmenu';
+    menu.innerHTML = `
+        <div class="xhs-cm-mask" data-cm="close"></div>
+        <section class="xhs-cm-panel">
+            <button data-cm="close-chat"><i class="fa-solid fa-arrow-left"></i>关闭对话，回到首页</button>
+            <button data-cm="sidebar"><i class="fa-solid fa-users"></i>角色面板</button>
+            <button data-cm="settings"><i class="fa-solid fa-sliders"></i>用户设置</button>
+            <button data-cm="cancel"><i class="fa-solid fa-xmark"></i>取消</button>
+        </section>`;
+    sheld.appendChild(menu);
+    menu.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        const action = target?.closest('[data-cm]')?.dataset.cm;
+        if (!action) return;
+        if (action === 'close-chat') {
+            closeChatMenu();
+            document.getElementById('option_close_chat')?.click();
+            return;
+        }
+        if (action === 'sidebar') {
+            closeChatMenu();
+            openNativeCharacterPanel();
+            return;
+        }
+        if (action === 'settings') {
+            closeChatMenu();
+            document.querySelector('#user-settings-button .drawer-toggle')?.click();
+            return;
+        }
+        closeChatMenu();
+    });
+}
+
+function openChatMenu() {
+    document.getElementById('xhs-chatmenu')?.classList.add('is-open');
+}
+
+function closeChatMenu() {
+    document.getElementById('xhs-chatmenu')?.classList.remove('is-open');
+}
+
+// ---------------------------------------------------------------- 侧栏
+
+/**
+ * 侧栏：九个入口转发到原生抽屉（点击后就是原生界面），
+ * 底部是「当前 user」（= persona / {{user}}，不是角色）。
+ */
+const SIDEBAR_GROUPS = [
+    [
+        { drawer: 'ai-config-button', label: '对话补全预设', icon: 'fa-sliders' },
+        { drawer: 'sys-settings-button', label: 'API 连接配置', icon: 'fa-plug' },
+        { drawer: 'advanced-formatting-button', label: '高级格式化设置', icon: 'fa-font' },
+        { drawer: 'WI-SP-button', label: '世界书', icon: 'fa-book-atlas' },
+        { drawer: 'user-settings-button', label: '用户设置', icon: 'fa-user-cog' },
+        { drawer: 'backgrounds-button', label: '背景', icon: 'fa-panorama' },
+        { drawer: 'extensions-settings-button', label: '扩展程序', icon: 'fa-cubes' },
+    ],
+    [
+        { drawer: 'persona-management-button', label: '用户设定管理', icon: 'fa-face-smile' },
+        { drawer: 'rightNavHolder', label: '角色设定管理', icon: 'fa-address-card' },
+    ],
+    [
+        { sheet: 'look', label: '外观', icon: 'fa-palette' },
+    ],
+];
+
+const SIDEBAR_ITEMS = SIDEBAR_GROUPS.flat();
+
+/** 当前角色 / 当前群聊（聊天顶栏用） */
+function activeSubject() {
+    const c = ctx();
+    const groupId = c.groupId ?? '';
+    const group = groupId ? (c.groups ?? []).find(item => item.id === groupId) : null;
+    if (group) {
+        return { name: group.name || '群聊', avatar: '', isGroup: true };
+    }
+    const index = c.characterId;
+    const character = index !== undefined && index !== null ? (c.characters ?? [])[index] : null;
+    const avatar = character?.avatar && character.avatar !== 'none'
+        ? `characters/${encodeURIComponent(character.avatar)}`
+        : '';
+    return { name: character?.name || '', avatar, isGroup: false };
+}
+
+/**
+ * 当前 user（persona / {{user}}）。侧栏底部显示的是「你」，不是角色。
+ * 取值顺序：会话绑定的 persona → 默认 persona → 角色列表里选中的那个 → 名字对得上 name1 的。
+ */
+function currentUser() {
+    const c = ctx();
+    const pu = c.powerUserSettings || {};
+    const personas = pu.personas || {};
+    let avatar = String(c.chatMetadata?.persona || pu.default_persona || '').trim();
+
+    if (!avatar) {
+        const selected = document.querySelector('#user_avatar_block .avatar-container.selected');
+        avatar = selected?.getAttribute('data-avatar-id')?.trim() || '';
+    }
+    if (!avatar) {
+        const byName = Object.keys(personas).find(key => personas[key] === c.name1);
+        avatar = byName || '';
+    }
+
+    const name = (avatar && personas[avatar]) || c.name1 || '我';
+    return {
+        name,
+        avatar,
+        avatarUrl: avatar ? `/thumbnail?type=persona&file=${encodeURIComponent(avatar)}` : '',
+    };
+}
+
+function isSidebarOpen() {
+    return document.body.classList.contains('xhs-sidebar-open');
+}
+
+function buildSidebar() {
+    if (document.getElementById('xhs-sidebar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'xhs-sidebar';
+    bar.innerHTML = `
+        <div class="xhs-sb-mask" data-sb="close"></div>
+        <aside class="xhs-sb-panel" role="dialog" aria-modal="true" aria-label="菜单">
+            <nav class="xhs-sb-list">
+                ${SIDEBAR_GROUPS.map(group => `
+                    <section class="xhs-sb-card">
+                        ${group.map(item => `
+                            <button class="xhs-sb-row" ${item.sheet ? `data-sheet="${item.sheet}"` : `data-drawer="${item.drawer}"`}>
+                                <i class="xhs-sb-ico fa-solid ${item.icon}"></i>
+                                <span class="xhs-sb-label">${escapeHtml(item.label)}</span>
+                            </button>`).join('')}
+                    </section>`).join('')}
+            </nav>
+            <footer class="xhs-sb-foot">
+                <button class="xhs-sb-user" data-sb="user">
+                    <span class="xhs-sb-user-avatar"><img alt=""><b></b></span>
+                    <span class="xhs-sb-user-name">当前角色</span>
+                </button>
+            </footer>
+        </aside>`;
+    document.body.appendChild(bar);
+    bar.addEventListener('click', event => {
+        try {
+            handleSidebarClick(event);
+        } catch (error) {
+            reportError(error);
+        }
+    });
+}
+
+function handleSidebarClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const action = target.closest('[data-sb]')?.dataset.sb;
+    if (action === 'close') {
+        closeSidebar();
+        return;
+    }
+    const sheetRow = target.closest('[data-sheet]');
+    if (sheetRow) {
+        closeSidebar();
+        if (sheetRow.dataset.sheet === 'look') openLook();
+        return;
+    }
+    const row = target.closest('[data-drawer]');
+    const drawerId = row?.dataset.drawer || (action === 'user' ? 'persona-management-button' : '');
+    if (!drawerId) return;
+    closeSidebar();
+    openNativeDrawer(drawerId);
+}
+
+// ---------------------------------------------------------------- 对话补全预设：折叠 + 滑块锁（内置 ST-Folio 的功能）
+
+const FOLD_KEYS = ['preset', 'params', 'advanced', 'entries'];
+const FOLD_TITLES = { preset: '预设', params: '参数调整', advanced: '高级选项', entries: '预设条目' };
+const FOLD_TARGETS = {
+    preset: ['respective-presets-block'],
+    params: ['common-gen-settings-block', 'respective-ranges-and-temps'],
+    advanced: ['advanced-ai-config-block'],
+    entries: ['completion_prompt_manager'],
+};
+
+function foldState() {
+    const store = settings();
+    if (!store.folds || typeof store.folds !== 'object') store.folds = {};
+    return store.folds;
+}
+
+function applyFold(key, collapsed) {
+    for (const id of FOLD_TARGETS[key] || []) {
+        document.getElementById(id)?.classList.toggle('xhs-folded', collapsed);
+    }
+    for (const node of document.querySelectorAll(`.xhs-fold[data-fold="${key}"]`)) {
+        node.classList.toggle('is-collapsed', collapsed);
+    }
+    foldState()[key] = collapsed;
+    saveSettings();
+}
+
+function syncSliderLock() {
+    const locked = Boolean(foldState().sliderLock);
+    document.body.classList.toggle('xhs-slider-lock', locked);
+    for (const lock of document.querySelectorAll('.xhs-fold-lock')) {
+        lock.innerHTML = locked
+            ? '<i class="fa-solid fa-lock"></i>'
+            : '<i class="fa-solid fa-lock-open"></i>';
+        lock.classList.toggle('is-locked', locked);
+    }
+}
+
+function toggleSliderLock() {
+    const state = foldState();
+    state.sliderLock = !state.sliderLock;
+    saveSettings();
+    syncSliderLock();
+}
+
+/** 在「对话补全预设」面板里建我们自己的折叠头（ST-Folio 装了就让它来，避免双份） */
+function buildAiFolds() {
+    const panel = document.getElementById('left-nav-panel');
+    if (!panel || !panel.classList.contains('openDrawer')) return;
+    if (panel.querySelector('.stf-fold-header')) return;
+    const state = foldState();
+    for (const key of FOLD_KEYS) {
+        if (panel.querySelector(`.xhs-fold[data-fold="${key}"]`)) continue;
+        const target = FOLD_TARGETS[key].map(id => document.getElementById(id)).find(Boolean);
+        if (!target) continue;
+        const wrap = document.createElement('div');
+        wrap.className = 'xhs-fold';
+        wrap.dataset.fold = key;
+        wrap.innerHTML = `
+            <button class="xhs-fold-head" type="button">
+                <span class="xhs-fold-title">${FOLD_TITLES[key]}</span>
+                <span class="xhs-fold-lock" hidden></span>
+                <i class="fa-solid fa-chevron-down xhs-fold-caret"></i>
+            </button>`;
+        const head = wrap.querySelector('.xhs-fold-head');
+        head.addEventListener('click', () => {
+            applyFold(key, !wrap.classList.contains('is-collapsed'));
+        });
+        if (key === 'params') {
+            const lock = wrap.querySelector('.xhs-fold-lock');
+            lock.hidden = false;
+            lock.addEventListener('click', event => {
+                event.stopPropagation();
+                toggleSliderLock();
+            });
+        }
+        target.parentElement.insertBefore(wrap, target);
+        wrap.classList.toggle('is-collapsed', Boolean(state[key]));
+        for (const id of FOLD_TARGETS[key]) {
+            document.getElementById(id)?.classList.toggle('xhs-folded', Boolean(state[key]));
+        }
+    }
+    syncSliderLock();
+}
+
+// ---------------------------------------------------------------- 外观（字号 / 字体）
+
+function isLookOpen() {
+    return document.body.classList.contains('xhs-look-open');
+}
+
+function buildLook() {
+    if (document.getElementById('xhs-look')) return;
+    const box = document.createElement('div');
+    box.id = 'xhs-look';
+    box.innerHTML = `
+        <div class="xhs-look-mask" data-look="close"></div>
+        <section class="xhs-look-panel" role="dialog" aria-modal="true" aria-label="外观">
+            <header class="xhs-look-head">
+                <span class="xhs-look-title">外观</span>
+                <button class="xhs-look-done" data-look="close">完成</button>
+            </header>
+            <div class="xhs-look-body">
+                <div class="xhs-look-group">
+                    <div class="xhs-look-row">
+                        <span class="xhs-look-label">正文字号</span>
+                        <div class="xhs-look-stepper">
+                            <button data-look="size" data-delta="-1" aria-label="减小">−</button>
+                            <b class="xhs-look-size">13</b>
+                            <button data-look="size" data-delta="1" aria-label="增大">+</button>
+                        </div>
+                    </div>
+                    <div class="xhs-look-row xhs-look-row-font">
+                        <span class="xhs-look-label">字体</span>
+                        <span class="xhs-look-hint">支持 ttf / otf / woff</span>
+                    </div>
+                    <div class="xhs-look-fonts"></div>
+                    <p class="xhs-look-preview">就按这个字号和字体显示正文。</p>
+                </div>
+                <div class="xhs-look-group">
+                    <div class="xhs-look-row">
+                        <span class="xhs-look-label">正文颜色</span>
+                        <span class="xhs-look-color" aria-hidden="true"></span>
+                        <span class="xhs-look-hint xhs-look-color-hint">跟随主题设置</span>
+                    </div>
+                    <button class="xhs-look-link" data-look="theme-colors">去「用户设置 · 主题颜色 · 主要文本」改</button>
+                    <p class="xhs-look-note">斜体 / 引用 / 链接也跟随主题颜色；界面底色固定白色。</p>
+                </div>
+            </div>
+            <input type="file" class="xhs-look-font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
+        </section>`;
+    document.body.appendChild(box);
+    box.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const action = target.closest('[data-look]')?.dataset.look;
+        if (action === 'close') {
+            closeLook();
+            return;
+        }
+        if (action === 'size') {
+            const delta = Number(target.closest('[data-delta]')?.dataset.delta) || 0;
+            setLook({ size: settings().look.size + delta });
+            return;
+        }
+        if (action === 'font') {
+            const font = target.closest('[data-font]')?.dataset.font || 'default';
+            const look = settings().look;
+            // 已经选了自定义还点一次 = 换一个字体文件
+            if (font === 'custom' && (look.font === 'custom' || !look.fontUrl)) {
+                box.querySelector('.xhs-look-font-file')?.click();
+                return;
+            }
+            setLook({ font });
+            return;
+        }
+        if (action === 'theme-colors') {
+            openThemeColors();
+        }
+    });
+    box.querySelector('.xhs-look-font-file')?.addEventListener('change', async event => {
+        const input = event.target;
+        const file = input?.files?.[0];
+        if (!file) return;
+        try {
+            const path = await uploadFont(file);
+            if (!path) throw new Error('上传失败');
+            setLook({ font: 'custom', fontUrl: `/${String(path).replace(/^\/+/, '')}`, fontName: 'XHSUserFont' });
+            globalThis.toastr?.success?.('字体已应用');
+        } catch (error) {
+            console.warn('[XHS] 字体上传失败', error);
+            globalThis.toastr?.error?.('字体上传失败');
+        } finally {
+            if (input) input.value = '';
+        }
+    });
+}
+
+/** 跳到「用户设置 → 主题颜色 → 主要文本」 */
+function openThemeColors() {
+    closeLook();
+    openNativeDrawer('user-settings-button');
+    setTimeout(() => {
+        const picker = document.getElementById('main-text-color-picker');
+        const inline = picker?.closest('.inline-drawer');
+        const content = inline?.querySelector('.inline-drawer-content');
+        if (content && getComputedStyle(content).display === 'none') {
+            inline.querySelector('.inline-drawer-header')?.click();
+        }
+        setTimeout(() => picker?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 260);
+    }, 420);
+}
+
+function renderLook() {
+    const box = document.getElementById('xhs-look');
+    if (!box) return;
+    const look = settings().look;
+    const size = box.querySelector('.xhs-look-size');
+    if (size.textContent !== String(look.size)) size.textContent = String(look.size);
+    const preview = box.querySelector('.xhs-look-preview');
+    preview.style.fontSize = `${look.size}px`;
+
+    const chips = FONT_CHOICES.map(choice => {
+        let label = choice.label;
+        if (choice.id === 'custom') label = look.fontUrl ? '自定义（已上传）' : '自定义';
+        const active = look.font === choice.id ? 'is-active' : '';
+        return `<button class="xhs-font-chip ${active}" data-look="font" data-font="${choice.id}">${label}</button>`;
+    }).join('');
+    const list = box.querySelector('.xhs-look-fonts');
+    if (list.innerHTML !== chips) list.innerHTML = chips;
+
+    // 正文颜色：直接读主题「主要文本」的实际颜色，偏浅就说明已退回 #222
+    const swatch = box.querySelector('.xhs-look-color');
+    const textNode = document.querySelector('#chat .mes_text');
+    const color = textNode ? getComputedStyle(textNode).color : getComputedStyle(box).color;
+    if (swatch) {
+        swatch.style.background = color;
+        swatch.classList.toggle('is-light', isLightColor(color));
+    }
+    const hint = box.querySelector('.xhs-look-color-hint');
+    if (hint) {
+        const fallback = document.body.classList.contains('xhs-text-fallback');
+        hint.textContent = fallback ? '主题里偏浅，已用 #222' : '跟随主题设置';
+        hint.classList.toggle('is-warn', fallback);
+    }
+}
+
+/** 正文颜色跟随「用户设置 · 主题颜色 · 主要文本」；但白底上看不清的浅色会退回 #222 */
+function syncTextColor() {
+    let raw = '';
+    try {
+        raw = getComputedStyle(document.documentElement).getPropertyValue('--SmartThemeBodyColor').trim();
+    } catch { /* ignore */ }
+    const light = !raw || isLightColor(raw);
+    document.body.style.setProperty('--xhs-text', light ? '#222222' : raw);
+    document.body.classList.toggle('xhs-text-fallback', light);
+    return { raw, light };
+}
+
+/** 粗略判断颜色是否太浅（白底上看不清） */
+function isLightColor(color) {
+    const match = String(color).match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
+    if (!match) return true;
+    const [r, g, b] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.7;
+}
+
+function openLook() {
+    buildLook();
+    renderLook();
+    closeSidebar();
+    document.getElementById('xhs-look')?.classList.add('is-open');
+    document.body.classList.add('xhs-look-open');
+}
+
+function closeLook() {
+    document.getElementById('xhs-look')?.classList.remove('is-open');
+    document.body.classList.remove('xhs-look-open');
+}
+
+function syncSidebar() {
+    const bar = document.getElementById('xhs-sidebar');
+    if (!bar) return;
+    const user = currentUser();
+    const img = bar.querySelector('.xhs-sb-user-avatar img');
+    const letter = bar.querySelector('.xhs-sb-user-avatar b');
+    const nameNode = bar.querySelector('.xhs-sb-user-name');
+
+    if (nameNode.textContent !== user.name) nameNode.textContent = user.name;
+
+    if (user.avatarUrl) {
+        if (img.getAttribute('src') !== user.avatarUrl) img.src = user.avatarUrl;
+        img.style.display = '';
+        letter.style.display = 'none';
+    } else {
+        img.removeAttribute('src');
+        img.style.display = 'none';
+        letter.style.display = '';
+        const initial = (user.name || '我').slice(0, 1);
+        if (letter.textContent !== initial) letter.textContent = initial;
+    }
+}
+
+function openSidebar() {
+    buildSidebar();
+    const bar = document.getElementById('xhs-sidebar');
+    if (!bar) return;
+    syncSidebar();
+    closeChatMenu();
+    bar.classList.add('is-open');
+    document.body.classList.add('xhs-sidebar-open');
+}
+
+function closeSidebar() {
+    document.getElementById('xhs-sidebar')?.classList.remove('is-open');
+    document.body.classList.remove('xhs-sidebar-open');
+}
+
+// ---------------------------------------------------------------- 原生抽屉转发
+
+function openDrawerContent() {
+    return document.querySelector('#top-settings-holder .drawer-content.openDrawer');
+}
+
+function drawerPart(drawerId, selector) {
+    const drawer = document.getElementById(drawerId);
+    if (!drawer) return null;
+    return drawer.querySelector(`:scope > ${selector}`) || drawer.querySelector(selector);
+}
+
+/** 原生是 toggle：只负责「打开」，已经开着就不要再点，否则会关掉 */
+function openNativeDrawer(drawerId) {
+    const content = drawerPart(drawerId, '.drawer-content');
+    if (!content) {
+        console.warn('[XHS] 找不到抽屉', drawerId);
+        return false;
+    }
+    if (content.classList.contains('openDrawer')) return true;
+    const toggle = drawerPart(drawerId, '.drawer-toggle');
+    if (!toggle) {
+        console.warn('[XHS] 抽屉没有 toggle', drawerId);
+        return false;
+    }
+    toggle.click();
+    return true;
+}
+
+function closeOpenDrawer() {
+    const content = openDrawerContent();
+    if (!content) return false;
+    const drawer = content.closest('.drawer') || content.parentElement;
+    const toggle = drawer?.querySelector('.drawer-toggle');
+    if (toggle) {
+        toggle.click();
+        return true;
+    }
+    content.classList.remove('openDrawer');
+    content.classList.add('closedDrawer');
+    return true;
+}
+
+/** 抽屉开着时把「菜单 / 返回」按钮换成 ✕，让「再点一下=关闭」有视觉反馈，并把顶栏切成面板标题 */function syncDrawerState() {
+    const content = openDrawerContent();
+    const open = Boolean(content) && document.body.classList.contains('xhs');
+    document.body.classList.toggle('xhs-drawer-open', open);
+    if (!open) return;
+    const drawer = content.closest('.drawer');
+    const item = SIDEBAR_ITEMS.find(entry => entry.drawer === drawer?.id);
+    const label = item?.label
+        || drawer?.querySelector('.drawer-icon')?.getAttribute('title')
+        || '';
+    for (const node of document.querySelectorAll('.xhs-page-title')) {
+        if (node.textContent !== label) node.textContent = label;
+    }
+    if (content.id === 'left-nav-panel') buildAiFolds();
+}
+
+/**
+ * 一级返回：侧栏开着 → 关侧栏；原生抽屉开着 → 关抽屉；都没有 → 打开侧栏。
+ * 原生在 mousedown 就会自己把抽屉关掉，所以要在按下瞬间记状态，否则会误判。
+ */
+let drawerOpenOnPress = false;
+let lastMode = '';
+
+function onMenuPress() {
+    if (isSidebarOpen()) {
+        closeSidebar();
+        return;
+    }
+    if (drawerOpenOnPress || openDrawerContent()) {
+        closeOpenDrawer();
+        drawerOpenOnPress = false;
+        return;
+    }
+    openSidebar();
+}
+
+function syncChatbar() {
+    const bar = document.getElementById('xhs-chatbar');
+    if (!bar) return;
+    const subject = activeSubject();
+
+    const name = subject.name || '对话';
+    const nameNode = bar.querySelector('.xhs-chat-name');
+    if (nameNode.textContent !== name) nameNode.textContent = name;
+
+    const avatarNode = bar.querySelector('.xhs-chat-avatar');
+    if (subject.avatar) {
+        if (avatarNode.getAttribute('src') !== subject.avatar) avatarNode.src = subject.avatar;
+        avatarNode.style.visibility = 'visible';
+    } else {
+        avatarNode.style.visibility = 'hidden';
+    }
+}
+
+/** 给每条消息加自己的「名字行 + 元信息行」，结构对齐设计稿 */
+function decorateMessages() {
+    if (!document.body.classList.contains('xhs-chat')) return;
+    const chat = ctx().chat ?? [];
+    for (const mes of document.querySelectorAll('#chat .mes:not([data-xhs-head])')) {
+        const block = mes.querySelector('.mes_block');
+        if (!block) continue;
+        mes.dataset.xhsHead = '1';
+
+        const name = mes.getAttribute('ch_name') || '';
+        if (!name) continue;
+
+        const isUser = mes.getAttribute('is_user') === 'true';
+        const mesid = mes.getAttribute('mesid') || '';
+        const time = mes.getAttribute('timestamp') || '';
+        const swipes = Number(chat[Number(mesid)]?.swipes?.length) || 1;
+        const current = Number(mes.getAttribute('swipeid') || 0) + 1;
+        const avatarSrc = mes.querySelector('.mesAvatarWrapper img')?.getAttribute('src') || '';
+
+        // 0 楼：复用一次顶栏当作者信息
+        let headNode = null;
+        if (Number(mesid) === 0) {
+            mes.classList.add('xhs-first');
+            const bar = document.createElement('div');
+            bar.className = 'xhs-author-bar';
+            bar.innerHTML = `
+                <img class="xhs-author-avatar" src="${escapeHtml(avatarSrc)}" alt="">
+                <span class="xhs-author-name">${escapeHtml(name)}</span>
+                <button class="xhs-author-follow" data-xhs="follow">关注</button>
+                <button class="xhs-author-share" data-xhs="share"><i class="fa-solid fa-arrow-up-from-bracket"></i></button>`;
+            block.insertBefore(bar, block.firstChild);
+        } else {
+            const head = document.createElement('div');
+            head.className = 'xhs-msg-head';
+            head.innerHTML = `<span class="xhs-msg-name">${escapeHtml(name)}</span>`
+                + (isUser ? '' : '<button class="xhs-author-tag" data-xhs="reasoning">作者</button>');
+            block.insertBefore(head, block.firstChild);
+            headNode = head;
+        }
+
+        // 思考过程的操作按钮：和「作者」标签并排（只有真有思考内容的消息才加）
+        const details = mes.querySelector('.mes_reasoning_details');
+        const reasoningText = details?.querySelector('.mes_reasoning')?.textContent?.trim() || '';
+        if (details && reasoningText && !isUser && headNode && !headNode.querySelector('.xhs-reasoning-actions')) {
+            const row = document.createElement('div');
+            row.className = 'xhs-reasoning-actions';
+            row.innerHTML = '<button data-xhs="r-close" title="收起" aria-label="收起"><i class="fa-solid fa-chevron-up"></i></button>'
+                + '<button data-xhs="r-copy" title="复制" aria-label="复制"><i class="fa-regular fa-copy"></i></button>'
+                + '<button data-xhs="r-edit" title="编辑" aria-label="编辑"><i class="fa-solid fa-pen"></i></button>';
+            headNode.appendChild(row);
+        }
+
+        const foot = document.createElement('div');
+        foot.className = 'xhs-msg-foot';
+        if (Number(mesid) === 0) {
+            // 0 楼不是评论：没有回复/爱心，改成「编辑于 … #n  1/1 ›」
+            foot.classList.add('is-first');
+            foot.innerHTML = `<span class="xhs-msg-meta">
+                    <span class="xhs-msg-edited">编辑于</span>
+                    ${time ? `<span class="xhs-msg-time">${escapeHtml(time)}</span>` : ''}
+                    <span class="xhs-msg-id">#${escapeHtml(mesid)}</span>
+                </span>
+                <span class="xhs-msg-tools">
+                    <span class="xhs-msg-swipe">${current}/${swipes} &#8250;</span>
+                </span>`;
+        } else {
+            foot.innerHTML = `<span class="xhs-msg-meta">
+                    ${time ? `<span class="xhs-msg-time">${escapeHtml(time)}</span>` : ''}
+                    <span class="xhs-msg-id">#${escapeHtml(mesid)}</span>
+                    <button class="xhs-msg-reply" data-xhs="reply">回复</button>
+                </span>
+                <span class="xhs-msg-tools">
+                    <button class="xhs-msg-like" data-xhs="edit" title="编辑">&#9825;</button>
+                </span>`;
+        }
+        block.appendChild(foot);
+
+        // 滑动条：最后一条永远显示（右箭头=重 roll）；其他楼层只有多版本才显示；user 楼层不显示
+        const isLast = Number(mesid) === ((ctx().chat?.length ?? 0) - 1);
+        if (Number(mesid) !== 0 && !isUser && (isLast || swipes > 1)) {
+            const swipeRow = document.createElement('div');
+            swipeRow.className = 'xhs-swipe-row';
+            swipeRow.innerHTML = `<span class="xhs-swipe-line" data-xhs="swipe-prev"></span>
+                <span class="xhs-swipe-label">展开${current}条回复</span>
+                <span class="xhs-swipe-line" data-xhs="swipe-next"></span>`;
+            swipeRow.querySelector('[data-xhs="swipe-prev"]')?.addEventListener('click', event => {
+                event.stopPropagation();
+                mes.querySelector('.swipe_left')?.click();
+                setTimeout(refreshSwipeLabels, 300);
+            });
+            swipeRow.querySelector('[data-xhs="swipe-next"]')?.addEventListener('click', event => {
+                event.stopPropagation();
+                mes.querySelector('.swipe_right')?.click();
+                setTimeout(refreshSwipeLabels, 300);
+            });
+            block.appendChild(swipeRow);
+        }
+    }
+    decorateCommentsBar();
+    decorateFolded();
+}
+
+/** 切换版本后，把「展开 N 条回复」里的数字更新成当前版本 */
+function refreshSwipeLabels() {
+    const chat = ctx().chat ?? [];
+    document.querySelectorAll('#chat .mes .xhs-swipe-label').forEach(label => {
+        const mes = label.closest('.mes');
+        const mesid = Number(mes?.getAttribute('mesid'));
+        if (!Number.isFinite(mesid)) return;
+        const data = chat[mesid];
+        const current = Number(data?.swipe_id ?? mes.getAttribute('swipeid') ?? 0) + 1;
+        const text = `展开${current}条回复`;
+        if (label.textContent !== text) label.textContent = text;
+    });
+}
+
+/** 最后一楼下面的「查看被折叠的评论」 */
+function decorateFolded() {
+    const messages = document.querySelectorAll('#chat .mes');
+    const last = messages[messages.length - 1];
+    if (!last) return;
+    let block = document.querySelector('#chat .xhs-folded');
+    if (!block) {
+        block = document.createElement('div');
+        block.className = 'xhs-folded';
+        block.innerHTML = '<i class="fa-solid fa-eye-slash"></i><div class="xhs-folded-text">'
+            + '<strong>查看被折叠的评论</strong>'
+            + '<small>被折叠评论包含疑似广告、不友好或无意义内容</small></div>';
+    }
+    if (block.previousElementSibling !== last) {
+        last.insertAdjacentElement('afterend', block);
+    }
+}
+
+/** 0 楼下面的「共 N 条评论」分隔条 */
+function decorateCommentsBar() {
+    const first = document.querySelector('#chat .mes[mesid="0"]');
+    if (!first) return;
+    const count = Math.max(0, (ctx().chat?.length ?? 0) - 1);
+    let bar = document.querySelector('#chat .xhs-comments-bar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'xhs-comments-bar';
+        bar.innerHTML = `<span class="xhs-comments-title"></span><i class="fa-solid fa-bars-staggered"></i>`;
+        first.insertAdjacentElement('afterend', bar);
+    }
+    const title = bar.querySelector('.xhs-comments-title');
+    const text = `共 ${count} 条评论`;
+    if (title.textContent !== text) title.textContent = text;
+}
+
+function closeMessageMenus() {
+    document.querySelectorAll('#chat .xhs-msg-menu').forEach(node => node.remove());
+}
+
+const MSG_ACTIONS = [
+    ['复制', 'fa-copy', '.mes_copy'],
+    ['编辑', 'fa-pencil', '.mes_edit'],
+    ['翻译', 'fa-language', '.mes_translate'],
+    ['朗读', 'fa-bullhorn', '.mes_narrate'],
+    ['生成图片', 'fa-paintbrush', '.sd_message_gen'],
+    ['嵌入附件', 'fa-paperclip', '.mes_embed'],
+    ['创建书签', 'fa-flag-checkered', '.mes_create_bookmark'],
+    ['创建分支', 'fa-code-branch', '.mes_create_branch'],
+    ['隐藏消息', 'fa-eye', '.mes_hide'],
+    ['显示消息', 'fa-eye-slash', '.mes_unhide'],
+];
+
+/** 回复：把原生消息动作做成带文字的下拉栏 */
+function openMessageMenu(mes) {
+    globalThis.__xhsMenuTries = (globalThis.__xhsMenuTries || 0) + 1;
+    const existed = mes.querySelector('.xhs-msg-menu');
+    document.querySelectorAll('#chat .xhs-msg-menu').forEach(node => {
+        if (node !== existed) node.remove();
+    });
+    if (existed) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'xhs-msg-menu';
+    let count = 0;
+    for (const [label, icon, selector] of MSG_ACTIONS) {
+        const target = mes.querySelector(selector);
+        if (!target) continue;
+        // 隐藏/显示消息这类互斥按钮，只保留当前可用的那个
+        if (getComputedStyle(target).display === 'none') continue;
+        count += 1;
+        const row = document.createElement('button');
+        row.className = 'xhs-mm-item';
+        row.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(label)}</span>`;
+        row.addEventListener('click', event => {
+            event.stopPropagation();
+            closeMessageMenus();
+            target.click();
+        });
+        menu.appendChild(row);
+    }
+    globalThis.__xhsMenuCount = count;
+    if (!count) return;
+    mes.appendChild(menu);
+}
+
+/** 消息底部「回复 / 编辑 / 滑动 / 作者标签」的点击转发 */
+function onMessageToolClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const action = target?.closest('[data-xhs]')?.dataset.xhs;
+    if (!action) {
+        closeMessageMenus();
+        document.querySelectorAll('#chat .mes.xhs-actions-open').forEach(mes => {
+            mes.classList.remove('xhs-actions-open');
+            mes.querySelector('.ch_name')?.style.removeProperty('display');
+        });
+        return;
+    }
+    const mes = target.closest('.mes');
+    if (!mes) return;
+    if (action === 'reply') {
+        openMessageMenu(mes);
+        return;
+    }
+    if (action === 'note-image') {
+        openNoteImagePicker();
+        return;
+    }
+    if (action === 'edit') {
+        mes.querySelector('.mes_edit')?.click();
+        return;
+    }
+    if (action === 'swipe') {
+        mes.querySelector('.swipe_right')?.click();
+        return;
+    }
+    if (action === 'swipe-prev') {
+        mes.querySelector('.swipe_left')?.click();
+        return;
+    }
+    if (action === 'swipe-next') {
+        mes.querySelector('.swipe_right')?.click();
+        return;
+    }
+    if (action === 'reasoning') {
+        const open = mes.classList.toggle('xhs-reasoning-open');
+        if (open) {
+            mes.querySelectorAll('.mes_reasoning_details').forEach(details => {
+                details.open = true;
+            });
+        }
+        return;
+    }
+    if (action === 'r-close') {
+        mes.classList.remove('xhs-reasoning-open');
+        mes.querySelectorAll('.mes_reasoning_details').forEach(details => { details.open = false; });
+        return;
+    }
+    if (action === 'r-copy') {
+        const text = mes.querySelector('.mes_reasoning')?.textContent?.trim() || '';
+        if (text) navigator.clipboard?.writeText(text).catch(() => {});
+        return;
+    }
+    if (action === 'r-edit') {
+        const edit = mes.querySelector('.mes_reasoning_edit') || mes.querySelector('.mes_edit');
+        edit?.click();
+        return;
+    }
+    if (action === 'follow') {
+        openCharacterEdit();
+        return;
+    }
+    if (action === 'share') {
+        openChatMenu();
+    }
+}
+
+function updateMode() {
+    const home = isMobile() && Boolean(document.querySelector('#chat .welcomePanel'));
+    const c = ctx();
+    const chatOpen = isMobile() && !home && Boolean(c.chatId || document.querySelector('#chat .mes'));
+    // 换页（首页 ↔ 聊天）时不要把抽屉/侧栏留在新页面上
+    const mode = home ? 'home' : (chatOpen ? 'chat' : 'other');
+    if (lastMode && lastMode !== mode) {
+        closeSidebar();
+        closeOpenDrawer();
+    }
+    lastMode = mode;
+    document.body.classList.toggle('xhs-home', home);
+    document.body.classList.toggle('xhs-chat', chatOpen);
+    if (!home) closeSheets();
+    if (!isMobile()) {
+        closeSidebar();
+        closeLook();
+    }
+    ensurePlaceholderWatch();
+    syncDrawerState();
+    if (isSidebarOpen()) syncSidebar();
+    if (chatOpen) {
+        syncChatbar();
+        decorateMessages();
+        decorateNoteImage();
+    }
+    if (home) void refresh(!state.loaded);
+}
+
+/** 编辑态时把「确认」按钮顶到最右（原生样式会覆盖 CSS，这里直接用内联 !important） */
+function syncEditToolbar() {
+    const mes = document.querySelector('#chat .mes:has(.edit_textarea)');
+    if (!mes) return;
+    const row = mes.querySelector('.mes_edit_buttons');
+    if (!row) return;
+    row.style.setProperty('display', 'flex', 'important');
+    row.style.setProperty('width', '100%', 'important');
+    const done = row.querySelector('.mes_edit_done');
+    if (done) done.style.setProperty('margin-left', 'auto', 'important');
+}
+
+function observeChat() {
+    const chat = document.getElementById('chat');
+    if (!chat || state.observer) return;
+    state.observer = new MutationObserver(() => {
+        if (state.frame) return;
+        state.frame = requestAnimationFrame(() => {
+            state.frame = 0;
+            updateMode();
+        });
+    });
+    state.observer.observe(chat, { childList: true });
+    // 进入/退出编辑态时，把按钮行重排一下（编辑框是原地替换的，不会触发上面的 childList）
+    const editObserver = new MutationObserver(() => {
+        if (state.frame) return;
+        state.frame = requestAnimationFrame(() => {
+            state.frame = 0;
+            updateMode();
+            syncEditToolbar();
+        });
+    });
+    editObserver.observe(chat, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+}
+
+function measureLayout() {
+    const rect = selector => {
+        const el = document.querySelector(selector);
+        if (!el) return `${selector}=none`;
+        const box = el.getBoundingClientRect();
+        return `${selector}=${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.left)},${Math.round(box.top)}`;
+    };
+    showDebug([
+        `vw=${window.innerWidth} vh=${window.innerHeight} dpr=${window.devicePixelRatio}`,
+        rect('#xhs-topbar'), rect('#top-bar'), rect('#sheld'),
+        rect('#xhs-app'), rect('.xhs-grid'), rect('.xhs-card'),
+    ].join(' | '));
+}
+
+function boot() {
+    if (state.booted) return;
+    if (!document.getElementById('sheld')) return;
+    state.booted = true;
+    document.body.classList.add('xhs');
+    buildTopbar();
+    buildChatbar();
+    buildChatMenu();
+    buildSidebar();
+    buildLook();
+    applyLook();
+    syncTextColor();
+    buildApp();
+    observeChat();
+    document.removeEventListener('click', onMessageToolClick);
+    document.addEventListener('click', onMessageToolClick);
+    document.addEventListener('pointerdown', () => {
+        drawerOpenOnPress = Boolean(openDrawerContent());
+    }, true);
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if (isSidebarOpen()) closeSidebar();
+        if (isLookOpen()) closeLook();
+    });
+    // 抽屉开关只改 class，靠这个把 ✕ 状态跟上
+    const holder = document.getElementById('top-settings-holder');
+    if (holder) {
+        new MutationObserver(() => syncDrawerState())
+            .observe(holder, { attributes: true, attributeFilter: ['class'], subtree: true });
+    }
+    // 用户在「用户设置 · 主题颜色」里改颜色时，ST 会写 html 的 style，这里跟着刷新正文颜色
+    new MutationObserver(() => {
+        syncTextColor();
+        if (isLookOpen()) renderLook();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    updateMode();
+    setTimeout(syncPlaceholder, 1500);
+    document.addEventListener('focusin', event => {
+        if (event.target instanceof Element && event.target.id === 'send_textarea') {
+            syncPlaceholder();
+        }
+    });
+    if (DEBUG) setTimeout(measureLayout, 2500);
+
+    const c = ctx();
+    c.eventSource.on(c.eventTypes.CHAT_CHANGED, () => {
+        state.loaded = false;
+        updateMode();
+    });
+    if (c.eventTypes?.MESSAGE_SWIPED) {
+        c.eventSource.on(c.eventTypes.MESSAGE_SWIPED, () => setTimeout(refreshSwipeLabels, 60));
+    }
+    window.matchMedia(MOBILE_MQ).addEventListener('change', () => updateMode());
+}
+
+function start() {
+    const c = ctx();
+    if (c.eventTypes?.APP_READY) {
+        c.eventSource.on(c.eventTypes.APP_READY, boot);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+        boot();
+    }
+    globalThis.__xhs = {
+        state, render, refresh,
+        openSidebar, closeSidebar, isSidebarOpen,
+        openNativeDrawer, closeOpenDrawer, openDrawerContent,
+        openLook, closeLook, setLook, applyLook,
+        openCardMenu, closeCardMenu, noteImage, setNoteImage, currentChatKey,
+    };
+}
+
+start();
