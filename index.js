@@ -648,7 +648,7 @@ function render() {
     base = base.slice(0, limitFor(state.tab === 'following' ? 'following' : 'discover'));
     const list = state.filter ? base.filter(chat => chat.avatar === state.filter) : base;
     authors.innerHTML = renderAuthors(base);
-    grid.innerHTML = list.length ? list.map(renderCard).join('') : renderEmpty();
+    renderGrid(grid, list);
     document.querySelectorAll('#xhs-topbar .xhs-tab').forEach(tab => {
         tab.classList.toggle('is-active', tab.dataset.tab === state.tab);
         if (tab.dataset.tab === 'place') {
@@ -657,6 +657,36 @@ function render() {
             tab.classList.toggle('is-city', Boolean(state.place));
         }
     });
+}
+
+// ---------------------------------------------------------------- 瀑布流分列
+
+/** 粗略估算一张卡的高度：封面固定 3:4（约 245），标题 1–2 行，再加作者信息 */
+function estimateCardHeight(chat) {
+    const name = String(chat.chatName || '');
+    const lines = Math.min(2, Math.max(1, Math.ceil(name.length / 13)));
+    return 245 + lines * 17 + 32;
+}
+
+/** 按顺序把卡片分到两列：每次放进当前更矮的那列 —— 阅读顺序仍是「左→右，再下一行」，
+    但每列高度错开，标题长短不同就会排出高矮不一的瀑布流。 */
+function renderColumns(list) {
+    const columns = [[], []];
+    const heights = [0, 0];
+    for (const chat of list) {
+        const target = heights[0] <= heights[1] ? 0 : 1;
+        columns[target].push(chat);
+        heights[target] += estimateCardHeight(chat);
+    }
+    return columns
+        .map(items => `<div class="xhs-col">${items.map(renderCard).join('')}</div>`)
+        .join('');
+}
+
+/** 首页网格：空状态直接铺满，否则两列瀑布流 */
+function renderGrid(grid, list) {
+    if (!grid) return;
+    grid.innerHTML = list.length ? renderColumns(list) : renderEmpty();
 }
 
 function switchTab(next) {
@@ -1268,7 +1298,7 @@ function onSearchInput(event) {
     const list = visibleChats().filter(chat => !value
         || chat.chatName.toLowerCase().includes(value)
         || chat.charName.toLowerCase().includes(value));
-    grid.innerHTML = list.length ? list.map(renderCard).join('') : renderEmpty();
+    renderGrid(grid, list);
 }
 
 // ---------------------------------------------------------------- chrome

@@ -324,15 +324,21 @@ body.xhs-home #chat {
 
 /* ---------- 瀑布流 ---------- */
 
-/* 首页网格：必须是「从左到右、再从上到下」= 时间倒序的正常阅读顺序。
-   之前用 column-count:2（多栏排版是「先竖着排满左栏，再排右栏」），
-   于是第 2 张会跑到左栏底部去，读起来就乱了。用 grid 按行流式排。 */
+/* 首页双列瀑布流：按顺序把卡片放进「当前更矮的那一列」，
+   所以阅读顺序还是「左 → 右，再下一行」，但每列高度错开，
+   标题一行/两行会让卡片高矮不一（就是这么排才像小红书）。 */
 #xhs-app .xhs-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 6px;
-    row-gap: 8px;
-    align-items: start;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+#xhs-app .xhs-col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
 #xhs-app .xhs-card {
@@ -352,8 +358,8 @@ body.xhs-home #chat {
     width: 100%;
     aspect-ratio: var(--xhs-ratio, 3 / 4);
     max-height: 252px;
-    /* 小红书是方角：要圆角就在主题「自定义 CSS」里开那一行 */
-    border-radius: 0;
+    /* 小红书是圆角：要方角就在主题「自定义 CSS」里把这条改成 0 */
+    border-radius: 6px;
     overflow: hidden;
     background: #ededed;
 }
@@ -472,7 +478,7 @@ body.xhs-home #chat {
 /* ---------- 空状态 ---------- */
 
 #xhs-app .xhs-empty {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
     padding: 56px 18px;
     text-align: center;
     color: var(--xhs-sub);
