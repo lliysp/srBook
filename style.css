@@ -3725,6 +3725,19 @@ body.xhs.xhs-chat #chat .mes[mesid="0"] .ch_name {
     display: none !important;
 }
 
+/* 编辑态必须压过上面那条（同权重但更靠后），否则 0 楼编辑时确定/取消按钮一直是隐藏的 */
+body.xhs.xhs-chat #chat .mes[mesid="0"]:has(.edit_textarea) .ch_name,
+body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .ch_name {
+    display: block !important;
+    position: static;
+    width: 100% !important;
+    margin-top: 8px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
 body.xhs.xhs-chat #chat .mes .mes_text {
     margin: 0 !important;
     padding: 0 !important;
