@@ -352,7 +352,8 @@ body.xhs-home #chat {
     width: 100%;
     aspect-ratio: var(--xhs-ratio, 3 / 4);
     max-height: 252px;
-    border-radius: 6px;
+    /* 小红书是方角：要圆角就在主题「自定义 CSS」里开那一行 */
+    border-radius: 0;
     overflow: hidden;
     background: #ededed;
 }
@@ -508,7 +509,9 @@ body.xhs-home #chat {
 
 /* ---------- 输入区 ---------- */
 
-/* 上下留白对称：胶囊上面 6px、胶囊和按钮之间 6px、按钮下面 6px */
+/* 输入区上下留白：胶囊上面、胶囊与按钮之间、按钮下面，三处都等于
+   6px + 底部安全区的一半 —— 带小白条的手机（iPhone 34px）也会是上下各 23px，
+   不会出现「上面贴死、下面空一大块」。 */
 body.xhs #send_form {
     display: block;
     position: relative;
@@ -518,7 +521,10 @@ body.xhs #send_form {
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    padding: 6px 10px max(env(safe-area-inset-bottom), 6px);
+    --xhs-safe: env(safe-area-inset-bottom, 0px);
+    padding: 6px 10px;
+    padding-top: calc(6px + var(--xhs-safe) / 2);
+    padding-bottom: calc(6px + var(--xhs-safe) / 2);
 }
 
 /* 原生 placeholder 现在就是唯一可见的文案 */
@@ -557,6 +563,8 @@ body.xhs #leftSendForm {
     flex-wrap: nowrap;
     align-items: center;
     gap: 14px;
+    /* 原生各带 2px 内边距，会让 😊/发送 和胶囊左右差 2px */
+    padding: 0 !important;
 }
 
 body.xhs #rightSendForm {
@@ -566,6 +574,7 @@ body.xhs #rightSendForm {
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
+    padding: 0 !important;
 }
 
 /* 三线菜单 → 表情；魔杖菜单 → 加号 */
@@ -1878,15 +1887,20 @@ body.xhs-drawer-open #xhs-chatbar .xhs-ico-x {
 
 body.xhs.xhs-chat #chat .mes[mesid="0"] .xhs-note-image {
     margin: 6px 0 12px;
-    border-radius: 12px;
+    /* 方角：和封面一致 */
+    border-radius: 0;
     overflow: hidden;
     background: #f5f5f5;
 }
 
+/* 主楼图固定成 3:4 的画布（原生图比例不一，会在正文里显得像正方形）。
+   想按原图比例显示：在主题「自定义 CSS」里把 --xhs-note-ratio 改成 auto。 */
 body.xhs.xhs-chat #chat .mes[mesid="0"] .xhs-note-image img {
     display: block;
     width: 100%;
-    max-height: 380px;
+    height: auto;
+    aspect-ratio: var(--xhs-note-ratio, 3 / 4);
+    max-height: none;
     object-fit: cover;
 }
 
@@ -3085,12 +3099,17 @@ body.xhs.xhs-chat #chat .mes .mes_reasoning_actions {
     display: none !important;
 }
 
-/* 自绘的思考操作按钮：和「作者」标签并排，只有图标 */
-body.xhs.xhs-chat #chat .mes .xhs-msg-head .xhs-reasoning-actions {
-    display: flex;
+/* 自绘的思考操作按钮：和「作者」标签并排，只有图标。
+   默认收起（不占地方），点「作者」展开思考后才出现 —— 展开/收起都在同一行，不会跳。 */
+body.xhs.xhs-chat #chat .mes .xhs-reasoning-actions {
+    display: none;
     gap: 2px;
     margin-left: 4px;
     z-index: 2;
+}
+
+body.xhs.xhs-chat #chat .mes.xhs-reasoning-open .xhs-reasoning-actions {
+    display: flex;
 }
 
 body.xhs.xhs-chat #chat .mes .xhs-reasoning-actions button {
