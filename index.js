@@ -41,7 +41,7 @@ const STYLE_SRC = SCRIPT_SRC ? SCRIPT_SRC.split('?')[0].replace(/index\.js$/, 's
 
 /** ST 给扩展样式不带版本号，浏览器会缓存旧 CSS；这里强制拉一次新的 */
 function bustStylesheet() {
-    if (!STYLE_SRC) return;
+    if (!STYLE_SRC) return false;
     const links = [...document.querySelectorAll('link[rel="stylesheet"]')]
         .filter(link => (link.getAttribute('href') || '').split('?')[0] === STYLE_SRC)
         .filter(link => !link.dataset.srbBusted);
@@ -50,6 +50,7 @@ function bustStylesheet() {
         link.dataset.srbBusted = '1';
         link.setAttribute('href', `${base}?v=${Date.now()}`);
     }
+    return links.length > 0;
 }
 
 // 我们自己的 JS 可能比 <link> 先执行，所以边等边看 head
@@ -57,10 +58,15 @@ function watchStylesheet() {
     bustStylesheet();
     const head = document.head;
     if (!head) return;
-    const observer = new MutationObserver(() => bustStylesheet());
+    // 改完就断开：head 里酒馆会不停插 <style>，一直盯着会白白触发
+    const observer = new MutationObserver(() => {
+        if (bustStylesheet()) observer.disconnect();
+    });
     observer.observe(head, { childList: true, subtree: true });
-    setTimeout(bustStylesheet, 400);
-    setTimeout(bustStylesheet, 1200);
+    setTimeout(() => {
+        bustStylesheet();
+        observer.disconnect();
+    }, 1500);
 }
 
 watchStylesheet();
@@ -2753,7 +2759,8 @@ function observeChat() {
         });
     });
     state.observer.observe(chat, { childList: true });
-    // 进入/退出编辑态时，把按钮行重排一下（编辑框是原地替换的，不会触发上面的 childList）
+    // 进入/退出编辑态时，把按钮行重排一下。
+    // 只看 childList：编辑框是原地插入/移除的；盯 attributes 会被酒馆各种 class 变化刷爆
     const editObserver = new MutationObserver(() => {
         if (state.frame) return;
         state.frame = requestAnimationFrame(() => {
@@ -2762,7 +2769,7 @@ function observeChat() {
             syncEditToolbar();
         });
     });
-    editObserver.observe(chat, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    editObserver.observe(chat, { childList: true, subtree: true });
 }
 
 function measureLayout() {
