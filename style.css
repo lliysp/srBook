@@ -2280,9 +2280,39 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
 
     /* ---------- 世界书面板 ---------- */
 
-    /* 这一整块已经整段撤掉（0.6.19）：用户只让改按钮，我顺手改了列表高度、
-       空条目容器、卡片底色和输入框宽度，把原生多列网格挤成一列了。
-       世界书面板现在就是原样 + 全局的「按钮无底色」+「去掉右下角斜杠」两条。 */
+    /* 只做两件事：列表放高到 5 行、把「单击展开」下面的空档收掉。
+       别碰输入框宽度 / 卡片结构（那会把条目表单的多列网格挤成一列）。 */
+
+    /* 父级 #WIMultiSelector 是 flex 容器，只写 height 会被压回 50px，必须连 min-height / flex-shrink 一起定 */
+    body.xhs #WorldInfo #world_info {
+        height: 9em !important;
+        min-height: 9em !important;
+        flex: 0 0 auto !important;
+    }
+
+    body.xhs #WorldInfo #WIMultiSelector {
+        height: auto !important;
+        min-height: 0 !important;
+    }
+
+    /* 没条目的时候，空列表容器不占位（#world_popup 本身要留，底部工具栏在里面） */
+    body.xhs #WorldInfo #world_popup_entries_list:empty {
+        display: none !important;
+    }
+
+    body.xhs #WorldInfo #world_popup {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body.xhs #WorldInfo #world_popup > * {
+        margin-top: 0 !important;
+    }
+
+    body.xhs #WorldInfo #world_popup_entries_list {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
 
     /* 右下角那个拖拽斜杠不要（浏览器自带的 resize 手柄 + 酒馆的拖拽柄），全站统一去 */
     body.xhs textarea,
