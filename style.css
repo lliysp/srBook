@@ -1926,6 +1926,18 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
 
 @media (max-width: 768px) {
 
+    /* 角色设定管理：顶部那块「当前角色大头」不要（列表里已经有头像了）。
+       ST 的 .avatar_div .avatar 会被撑成整行宽，正好变成一个占满一屏的大头 */
+    body.xhs #right-nav-panel #avatar_div .avatar {
+        display: none !important;
+    }
+
+    body.xhs #right-nav-panel #avatar_div {
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
     /* 角色面板顶部那块「当前角色 + 热切换」压扁一点，别占据一屏；列表入口要留着 */
     body.xhs .drawer-content #CharListButtonAndHotSwaps {
         height: auto !important;
