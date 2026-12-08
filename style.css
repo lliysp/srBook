@@ -1670,6 +1670,31 @@ body.xhs-drawer-open #xhs-chatbar .xhs-ico-x {
     word-break: break-word;
 }
 
+/* 「把当前字体设为酒馆全局字体」：默认灰字，开启后红字 */
+#xhs-look .xhs-look-global {
+    display: block;
+    width: 100%;
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    color: #8a8a8a;
+    text-align: left;
+    cursor: pointer;
+}
+
+#xhs-look .xhs-look-global.is-on {
+    color: var(--xhs-red);
+}
+
+#xhs-look .xhs-look-global:disabled {
+    color: #c2c2c2;
+    cursor: default;
+}
+
 #xhs-look .xhs-look-swatches {
     display: flex;
     flex-wrap: wrap;
@@ -2349,10 +2374,11 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         box-shadow: none !important;
     }
 
-    /* 九个面板里的按钮一律不要底色、不要描边（用户：所有界面的按钮都不要） */
+    /* 九个面板里的按钮一律不要底色、不要描边（用户：所有界面的按钮都不要）。
+       带内联 background 的按钮除外 —— 那是插件自己画的色卡，不能一起抹掉 */
     body.xhs .drawer-content .menu_button,
     body.xhs .drawer-content .menu_button_icon,
-    body.xhs .drawer-content button,
+    body.xhs .drawer-content button:not([style*="background"]),
     body.xhs .drawer-content .right_menu_button,
     body.xhs .drawer-content .interactable,
     body.xhs .drawer-content input[type="button"],

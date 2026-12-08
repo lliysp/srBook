@@ -105,7 +105,7 @@ function reportError(error) {
 
 const DEFAULT_LIMITS = { discover: 24, following: 12 };
 const LOOK_VERSION = 3;
-const DEFAULT_LOOK = { size: 13, accent: '#ff2442', font: 'default', fontUrl: '', fontName: '' };
+const DEFAULT_LOOK = { size: 13, accent: '#ff2442', font: 'default', fontUrl: '', fontName: '', globalFont: false };
 const ACCENTS = ['#ff2442', '#f0386b', '#ff7a1a', '#2f6bff', '#12a15c', '#1f1f1f'];
 const FONT_CHOICES = [
     { id: 'default', label: '默认' },
@@ -159,6 +159,7 @@ function settings() {
     s.look.fontUrl = typeof s.look.fontUrl === 'string' ? s.look.fontUrl : '';
     s.look.fontName = typeof s.look.fontName === 'string' ? s.look.fontName : '';
     if (s.look.font === 'custom' && !s.look.fontUrl) s.look.font = 'default';
+    s.look.globalFont = Boolean(s.look.globalFont);
     // 每个存档的自定义大图：chatKey -> 上传后的路径（存服务器设置，不进 localStorage）
     if (!s.images || typeof s.images !== 'object' || Array.isArray(s.images)) {
         s.images = {};
@@ -183,18 +184,26 @@ function applyLook() {
     body.style.setProperty('--xhs-red', look.accent);
     body.style.setProperty('--xhs-msg-size', `${look.size}px`);
 
+    let family = '';
     if (look.font === 'song') {
-        body.style.setProperty('--xhs-font', FONT_SONG);
+        family = FONT_SONG;
     } else if (look.font === 'global') {
         // 跟随酒馆「用户设置」里的全局字体（--mainFontFamily 由 ST 写在 :root 上）
-        body.style.setProperty('--xhs-font', 'var(--mainFontFamily, system-ui, sans-serif)');
+        family = 'var(--mainFontFamily, system-ui, sans-serif)';
     } else if (look.font === 'custom' && look.fontUrl) {
-        const family = look.fontName || 'XHSUserFont';
-        ensureFontFace(look.fontUrl, family);
-        body.style.setProperty('--xhs-font', `"${family}", system-ui, sans-serif`);
-    } else {
-        body.style.removeProperty('--xhs-font');
+        const name = look.fontName || 'XHSUserFont';
+        ensureFontFace(look.fontUrl, name);
+        family = `"${name}", system-ui, sans-serif`;
     }
+
+    if (family) body.style.setProperty('--xhs-font', family);
+    else body.style.removeProperty('--xhs-font');
+
+    // 「把当前字体设为全局」：直接改写酒馆的 --mainFontFamily，所有原生界面一起换字
+    const root = document.documentElement;
+    const usable = look.font === 'song' || (look.font === 'custom' && look.fontUrl);
+    if (look.globalFont && usable && family) root.style.setProperty('--mainFontFamily', family);
+    else root.style.removeProperty('--mainFontFamily');
 }
 
 /** 用户上传的字体用一次 <style> 注入 @font-face */
@@ -222,6 +231,7 @@ function setLook(patch) {
     }
     if (typeof patch.fontUrl === 'string') look.fontUrl = patch.fontUrl;
     if (typeof patch.fontName === 'string') look.fontName = patch.fontName;
+    if (typeof patch.globalFont === 'boolean') look.globalFont = patch.globalFont;
     saveSettings();
     applyLook();
     renderLook();
@@ -2043,6 +2053,7 @@ function buildLook() {
                         <span class="xhs-look-hint">支持 ttf / otf / woff</span>
                     </div>
                     <div class="xhs-look-fonts"></div>
+                    <button class="xhs-look-global" data-look="global-font">把当前字体也设为酒馆全局字体</button>
                     <p class="xhs-look-preview">就按这个字号和字体显示正文。</p>
                 </div>
                 <div class="xhs-look-group">
@@ -2080,6 +2091,10 @@ function buildLook() {
                 return;
             }
             setLook({ font });
+            return;
+        }
+        if (action === 'global-font') {
+            setLook({ globalFont: !settings().look.globalFont });
             return;
         }
         if (action === 'theme-colors') {
@@ -2136,6 +2151,18 @@ function renderLook() {
     }).join('');
     const list = box.querySelector('.xhs-look-fonts');
     if (list.innerHTML !== chips) list.innerHTML = chips;
+
+    // 「设为全局」按钮：只在选了宋体 / 已上传自定义字体时可用
+    const globalBtn = box.querySelector('.xhs-look-global');
+    if (globalBtn) {
+        const usable = look.font === 'song' || (look.font === 'custom' && look.fontUrl);
+        const on = Boolean(look.globalFont && usable);
+        globalBtn.disabled = !usable;
+        globalBtn.classList.toggle('is-on', on);
+        globalBtn.textContent = !usable
+            ? '选宋体或上传字体后可设为全局'
+            : (on ? '已设为全局字体（点此取消）' : '把当前字体也设为酒馆全局字体');
+    }
 
     // 正文颜色：直接读主题「主要文本」的实际颜色，偏浅就说明已退回 #222
     const swatch = box.querySelector('.xhs-look-color');
