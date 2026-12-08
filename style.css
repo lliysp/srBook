@@ -2568,6 +2568,32 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         border-color: #ececec !important;
     }
 
+    /* 带输入框的弹窗（世界书编辑之类）：左右留白收紧，输入框尽量撑满。
+       实测结构：dialog.popup(padding 14px) > .popup-body(padding 10px) > textarea，
+       所以两层都要收，textarea 才真的变宽 */
+    body.xhs :where(dialog.popup, #dialogue_popup):has(textarea) {
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
+
+    body.xhs :where(dialog.popup, #dialogue_popup):has(textarea) .popup-body {
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
+
+    body.xhs :where(dialog.popup, #dialogue_popup):has(textarea) .popup-content,
+    body.xhs :where(dialog.popup, #dialogue_popup):has(textarea) .popup-controls {
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+    }
+
+    body.xhs :where(dialog.popup, #dialogue_popup) textarea {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+
     /* 弹窗（含世界书的「确定」这类）里的按钮：同样不要底色和描边 */
     body.xhs :where(#dialogue_popup, #character_popup, #world_popup, dialog.popup) :where(.menu_button, button.menu_button, button) {
         background: none !important;
