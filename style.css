@@ -2406,6 +2406,21 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         color: #333 !important;
     }
 
+    /* 「滑块 + 数字框」这一对：拉开距离，数字框压矮一点 */
+    body.xhs .drawer-content .neo-range-slider {
+        margin-bottom: 9px !important;
+    }
+
+    body.xhs .drawer-content .neo-range-input {
+        height: 30px !important;
+        min-height: 30px !important;
+        padding: 0 9px !important;
+        margin: 0 !important;
+        border-radius: 9px !important;
+        font-size: .95em;
+        line-height: 30px;
+    }
+
     /* 图标类按钮统一灰色，不要纯黑（ST 很多图标是 div 而不是 i） */
     body.xhs .drawer-content :where(.menu_button_icon, .right_menu_button, .menu_button > i) {
         color: #5f5f5f !important;
