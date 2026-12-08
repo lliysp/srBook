@@ -1926,6 +1926,35 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
 
 @media (max-width: 768px) {
 
+    /* 用户设定管理：顶部「使用统计 / 备份 / 恢复」三个按钮挤一点、字小一点 */
+    body.xhs #persona-management-button .menu_button_icon {
+        padding: 2px 5px !important;
+        gap: 3px !important;
+        font-size: .88em !important;
+    }
+
+    body.xhs #persona-management-button .menu_button_icon + .menu_button_icon {
+        margin-left: 2px !important;
+    }
+
+    /* 角色列表：头像改圆、去掉小红框（那圈红是 ST 用 outline + var(--golden) 画的，我们把 --golden 设成了小红书红） */
+    body.xhs #rm_print_characters_block .character_select,
+    body.xhs #rm_print_characters_block .character_select .avatar,
+    body.xhs #rm_print_characters_block .character_select .avatar img {
+        outline: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    body.xhs #rm_print_characters_block .character_select .avatar,
+    body.xhs #rm_print_characters_block .character_select .avatar img {
+        width: 58px !important;
+        height: 58px !important;
+        min-width: 58px !important;
+        border-radius: 50% !important;
+        object-fit: cover !important;
+    }
+
     /* 角色设定管理：顶部那块「当前角色大头」不要（列表里已经有头像了）。
        ST 的 .avatar_div .avatar 会被撑成整行宽，正好变成一个占满一屏的大头 */
     body.xhs #right-nav-panel #avatar_div .avatar {
