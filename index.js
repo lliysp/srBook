@@ -2373,20 +2373,11 @@ function decorateMessages() {
         const current = Number(mes.getAttribute('swipeid') || 0) + 1;
         const avatarSrc = mes.querySelector('.mesAvatarWrapper img')?.getAttribute('src') || '';
 
-        // 0 楼：复用一次顶栏当作者信息
+        // 0 楼不再复用一次顶栏（顶部导航栏已经有头像/关注/分享，重复一遍很丑）
         let headNode = null;
         let authorBar = null;
         if (Number(mesid) === 0) {
             mes.classList.add('xhs-first');
-            const bar = document.createElement('div');
-            bar.className = 'xhs-author-bar';
-            bar.innerHTML = `
-                <img class="xhs-author-avatar" src="${escapeHtml(avatarSrc)}" alt="">
-                <span class="xhs-author-name">${escapeHtml(name)}</span>
-                <button class="xhs-author-follow" data-xhs="follow">关注</button>
-                <button class="xhs-author-share" data-xhs="share"><i class="fa-solid fa-arrow-up-from-bracket"></i></button>`;
-            block.insertBefore(bar, block.firstChild);
-            authorBar = bar;
         } else {
             const head = document.createElement('div');
             head.className = 'xhs-msg-head';
@@ -2409,7 +2400,8 @@ function decorateMessages() {
             if (authorBar) {
                 // 0 楼：插在「关注」前面，别跑到分享按钮后面
                 authorBar.insertBefore(row, authorBar.querySelector('.xhs-author-follow'));
-            } else {
+            } else if (headNode) {
+                // 0 楼不再有作者条，这一行就没地方放（顶栏已经有同样的操作）
                 headNode.appendChild(row);
             }
         }
@@ -2423,6 +2415,9 @@ function decorateMessages() {
                     <button class="xhs-msg-edited" data-xhs="edit" title="编辑这条消息">编辑于</button>
                     ${time ? `<span class="xhs-msg-time">${escapeHtml(time)}</span>` : ''}
                     <button class="xhs-msg-id" data-xhs="floor-id" title="点击楼层号（档案馆改字等插件挂在这里）">#${escapeHtml(mesid)}</button>
+                </span>
+                <span class="xhs-msg-tools">
+                    <button class="xhs-msg-swipe" data-xhs="swipe" title="切换版本">${current}/${swipes} &#8250;</button>
                 </span>`;
         } else {
             foot.innerHTML = `<span class="xhs-msg-meta">
@@ -2542,6 +2537,32 @@ const MSG_ACTIONS = [
 ];
 
 /** 回复：把原生消息动作做成带文字的下拉栏 */
+/** 复制文本：局域网 http 不是安全上下文，navigator.clipboard 常常不可用，必须留 execCommand 兜底 */
+async function copyText(text) {
+    const value = String(text || '');
+    if (!value) return false;
+    try {
+        if (navigator.clipboard?.writeText && window.isSecureContext) {
+            await navigator.clipboard.writeText(value);
+            return true;
+        }
+    } catch { /* 落到下面的兜底 */ }
+    try {
+        const area = document.createElement('textarea');
+        area.value = value;
+        area.setAttribute('readonly', '');
+        area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(area);
+        area.select();
+        area.setSelectionRange(0, value.length);
+        const ok = document.execCommand('copy');
+        area.remove();
+        return ok;
+    } catch {
+        return false;
+    }
+}
+
 function openMessageMenu(mes) {
     globalThis.__xhsMenuTries = (globalThis.__xhsMenuTries || 0) + 1;
     const existed = mes.querySelector('.xhs-msg-menu');
@@ -2565,6 +2586,11 @@ function openMessageMenu(mes) {
         row.addEventListener('click', event => {
             event.stopPropagation();
             closeMessageMenus();
+            if (label === '复制') {
+                // 不走 ST 的 .mes_copy：它在 http 局域网上因为 clipboard API 不可用而静默失败
+                void copyText(mes.querySelector('.mes_text')?.innerText || '');
+                return;
+            }
             target.click();
         });
         menu.appendChild(row);
@@ -2636,7 +2662,7 @@ function onMessageToolClick(event) {
     }
     if (action === 'r-copy') {
         const text = mes.querySelector('.mes_reasoning')?.textContent?.trim() || '';
-        if (text) navigator.clipboard?.writeText(text).catch(() => {});
+        if (text) void copyText(text);
         return;
     }
     if (action === 'r-edit') {

@@ -2195,8 +2195,8 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         opacity: 1 !important;
     }
 
-    /* 背景面板的缩略图是靠 background-image 画的，必须放行，否则整块背景图变成空白 */
-    body.xhs .drawer-content *:not(#bg_menu_content, #bg_menu_content *) {
+    /* 背景面板的缩略图、档案馆的色块都是靠内联 background 画的，必须放行，否则整块变空白 */
+    body.xhs .drawer-content *:not(#bg_menu_content, #bg_menu_content *):not(.sa-theme-swatch, .sa-theme-swatch *):not(.sa-color-swatch, .sa-color-swatch *) {
         background-image: none !important;
     }
 
@@ -3139,6 +3139,22 @@ body.xhs.xhs-chat #chat .mes .xhs-mm-item:active {
 }
 
 /* 编辑态：输入框白底圆角，按钮行从隐藏的 ch_name 里放出来 */
+body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .mes_edit_buttons,
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+body.xhs.xhs-chat #chat .mes .mes_edit_buttons .menu_button {
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    padding: 2px 4px;
+    font-size: 13px;
+    color: var(--xhs-red) !important;
+}
 body.xhs.xhs-chat #chat .mes:has(.edit_textarea) .ch_name {
     display: block !important;
     position: static;
