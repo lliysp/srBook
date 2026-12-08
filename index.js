@@ -1749,11 +1749,14 @@ function applyFold(key, collapsed) {
 function syncSliderLock() {
     const locked = Boolean(foldState().sliderLock);
     document.body.classList.toggle('xhs-slider-lock', locked);
-    for (const lock of document.querySelectorAll('.xhs-fold-lock')) {
-        lock.innerHTML = locked
-            ? '<i class="fa-solid fa-lock"></i>'
-            : '<i class="fa-solid fa-lock-open"></i>';
-        lock.classList.toggle('is-locked', locked);
+    for (const badge of document.querySelectorAll('.xhs-fold-state')) {
+        badge.hidden = badge.closest('.xhs-fold')?.dataset.fold !== 'params';
+        if (badge.hidden) continue;
+        badge.innerHTML = locked
+            ? '<i class="fa-solid fa-lock"></i>已锁定'
+            : '<i class="fa-solid fa-lock-open"></i>未锁定';
+        badge.classList.toggle('is-on', locked);
+        badge.classList.toggle('is-off', !locked);
     }
 }
 
@@ -1779,28 +1782,34 @@ function buildAiFolds() {
         wrap.dataset.fold = key;
         wrap.innerHTML = `
             <button class="xhs-fold-head" type="button">
+                <span class="xhs-fold-mark" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><path d="M4 1.2 6.8 4 4 6.8 1.2 4z M12 1.2 14.8 4 12 6.8 9.2 4z M4 9.2 6.8 12 4 14.8 1.2 12z M12 9.2 14.8 12 12 14.8 9.2 12z"/></svg>
+                </span>
                 <span class="xhs-fold-title">${FOLD_TITLES[key]}</span>
-                <span class="xhs-fold-lock" hidden></span>
-                <i class="fa-solid fa-chevron-down xhs-fold-caret"></i>
+                <span class="xhs-fold-state" hidden></span>
+                <i class="xhs-fold-caret" aria-hidden="true"></i>
             </button>`;
         const head = wrap.querySelector('.xhs-fold-head');
         head.addEventListener('click', () => {
             applyFold(key, !wrap.classList.contains('is-collapsed'));
         });
         if (key === 'params') {
-            const lock = wrap.querySelector('.xhs-fold-lock');
-            lock.hidden = false;
-            lock.addEventListener('click', event => {
+            const badge = wrap.querySelector('.xhs-fold-state');
+            badge.hidden = false;
+            badge.addEventListener('click', event => {
                 event.stopPropagation();
                 toggleSliderLock();
             });
         }
         target.parentElement.insertBefore(wrap, target);
-        wrap.classList.toggle('is-collapsed', Boolean(state[key]));
+        // 第一次进来：默认只展开「预设」，其余收起；都收着的话至少留一个展开，别让面板空着
+        const collapsed = state[key] === undefined ? key !== 'preset' : Boolean(state[key]);
+        wrap.classList.toggle('is-collapsed', collapsed);
         for (const id of FOLD_TARGETS[key]) {
-            document.getElementById(id)?.classList.toggle('xhs-folded', Boolean(state[key]));
+            document.getElementById(id)?.classList.toggle('xhs-folded', collapsed);
         }
     }
+    if (FOLD_KEYS.every(key => foldState()[key])) applyFold('preset', false);
     syncSliderLock();
 }
 

@@ -1947,57 +1947,101 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         font-size: 14px !important;
     }
 
-    /* 折叠头（对话补全预设） */
+    /* 折叠头（对话补全预设）：一整条浅灰圆角行 + 红色菱形标记 + 右侧红三角 */
     body.xhs .drawer-content #left-nav-panel .xhs-folded {
         display: none !important;
     }
 
     body.xhs .drawer-content .xhs-fold {
-        margin: 12px 0 6px;
+        width: 100%;
+        margin: 0 0 10px;
     }
 
     body.xhs .drawer-content .xhs-fold-head {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         width: 100%;
-        height: 40px;
-        padding: 0 12px;
+        height: 46px;
+        padding: 0 14px;
         border: 0;
-        border-radius: 12px;
-        background: #f2f2f2;
+        border-radius: 14px;
+        background: #f5f5f5;
         color: #1f1f1f;
-        font-size: 14px;
-        font-weight: 600;
+        font-size: 15px;
+        font-weight: 500;
+        text-align: left;
         cursor: pointer;
     }
 
-    body.xhs .drawer-content .xhs-fold-head .xhs-fold-title {
-        flex: 1 1 auto;
-        text-align: left;
+    body.xhs .drawer-content .xhs-fold-head:active {
+        background: #efefef;
     }
 
-    body.xhs .drawer-content .xhs-fold-lock {
+    /* 「❖」：四个小红菱形，用 SVG 画（字形在安卓上会被渲染成别的样子） */
+    body.xhs .drawer-content .xhs-fold-mark {
         flex: 0 0 auto;
-        padding: 4px 6px;
-        color: #9a9a9a;
-        font-size: 13px;
+        width: 16px;
+        height: 16px;
+        display: block;
+    }
+
+    body.xhs .drawer-content .xhs-fold-mark svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+        fill: var(--xhs-red);
+    }
+
+    body.xhs .drawer-content .xhs-fold-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 「已锁定 / 未锁定」小胶囊 */
+    body.xhs .drawer-content .xhs-fold-state {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 400;
         line-height: 1;
     }
 
-    body.xhs .drawer-content .xhs-fold-lock.is-locked {
+    body.xhs .drawer-content .xhs-fold-state[hidden] {
+        display: none !important;
+    }
+
+    body.xhs .drawer-content .xhs-fold-state.is-on {
+        background: #ffe9ec;
         color: var(--xhs-red);
     }
 
+    body.xhs .drawer-content .xhs-fold-state.is-off {
+        background: #ececec;
+        color: #8a8a8a;
+    }
+
+    /* 右侧红三角：收起是 ▸，展开转 90° 变 ▾ */
     body.xhs .drawer-content .xhs-fold-caret {
         flex: 0 0 auto;
-        color: #9a9a9a;
-        font-size: 12px;
+        width: 0;
+        height: 0;
+        border-top: 6px solid transparent;
+        border-bottom: 6px solid transparent;
+        border-left: 8px solid var(--xhs-red);
         transition: transform .15s ease;
     }
 
-    body.xhs .drawer-content .xhs-fold.is-collapsed .xhs-fold-caret {
-        transform: rotate(-90deg);
+    body.xhs .drawer-content .xhs-fold:not(.is-collapsed) .xhs-fold-caret {
+        transform: rotate(90deg);
     }
 
     /* 分区标题右侧那个实心黑圆箭头，换成浅灰细箭头 */
