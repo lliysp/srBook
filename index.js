@@ -2409,12 +2409,12 @@ function decorateMessages() {
             // 0 楼不是评论：没有回复/爱心，改成「编辑于 … #n  1/1 ›」
             foot.classList.add('is-first');
             foot.innerHTML = `<span class="xhs-msg-meta">
-                    <span class="xhs-msg-edited">编辑于</span>
+                    <button class="xhs-msg-edited" data-xhs="edit" title="编辑这条消息">编辑于</button>
                     ${time ? `<span class="xhs-msg-time">${escapeHtml(time)}</span>` : ''}
                     <span class="xhs-msg-id">#${escapeHtml(mesid)}</span>
                 </span>
                 <span class="xhs-msg-tools">
-                    <span class="xhs-msg-swipe">${current}/${swipes} &#8250;</span>
+                    <button class="xhs-msg-swipe" data-xhs="swipe" title="切换版本">${current}/${swipes} &#8250;</button>
                 </span>`;
         } else {
             foot.innerHTML = `<span class="xhs-msg-meta">
@@ -2465,6 +2465,17 @@ function refreshSwipeLabels() {
         const text = `展开${current}条回复`;
         if (label.textContent !== text) label.textContent = text;
     });
+    // 0 楼右下角那个「n/m ›」也跟着更新
+    document.querySelectorAll('#chat .mes .xhs-msg-swipe').forEach(btn => {
+        const mes = btn.closest('.mes');
+        const mesid = Number(mes?.getAttribute('mesid'));
+        if (!Number.isFinite(mesid)) return;
+        const data = chat[mesid];
+        const total = (data?.swipes?.length ?? 1);
+        const current = Number(data?.swipe_id ?? mes.getAttribute('swipeid') ?? 0) + 1;
+        const text = `${current}/${total} ›`;
+        if (btn.textContent !== text) btn.textContent = text;
+    });
 }
 
 /** 最后一楼下面的「查看被折叠的评论」 */
@@ -2480,8 +2491,11 @@ function decorateFolded() {
             + '<strong>查看被折叠的评论</strong>'
             + '<small>被折叠评论包含疑似广告、不友好或无意义内容</small></div>';
     }
-    if (block.previousElementSibling !== last) {
-        last.insertAdjacentElement('afterend', block);
+    // 「共 N 条评论」那条如果就贴在最后一楼下面，折叠块要排在它后面
+    const bar = document.querySelector('#chat .xhs-comments-bar');
+    const anchor = bar && bar.previousElementSibling === last ? bar : last;
+    if (block.previousElementSibling !== anchor) {
+        anchor.insertAdjacentElement('afterend', block);
     }
 }
 
