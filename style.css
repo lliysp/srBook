@@ -548,6 +548,9 @@ body.xhs #send_textarea {
     border-radius: 18px !important;
     background: #fff !important;
     box-shadow: none !important;
+    /* ST 用 clip-path 在输入框上画「生成进度边框」：默认状态会把顶边裁掉 5px，
+       而且左端多出一截，胶囊看起来就是斜的 / 上宽下窄。整块去掉。 */
+    clip-path: none !important;
     margin: 0 0 6px;
     padding: 10px 14px;
     font-size: 14px;
