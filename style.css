@@ -1980,6 +1980,26 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         object-fit: cover !important;
     }
 
+    /* 收藏状态：已收藏 = 红实心星，未收藏 = 灰空心星（ST 原生星星永远金色、只有出现/消失） */
+    body.xhs #rm_print_characters_block .character_select .ch_fav_icon {
+        /* ST 原本用负 margin 把星星叠在头像左上角，在我们这套圆头像上会看不见，挪到行尾 */
+        order: 0 !important;
+        display: inline-block !important;
+        margin: 0 0 0 auto !important;
+        padding: 0 2px !important;
+        position: static !important;
+        font-size: 15px;
+        line-height: 1;
+    }
+
+    body.xhs #rm_print_characters_block .character_select.is_fav .ch_fav_icon {
+        color: var(--xhs-red) !important;
+    }
+
+    body.xhs #rm_print_characters_block .character_select:not(.is_fav) .ch_fav_icon {
+        color: #d2d2d2 !important;
+    }
+
     /* 用户设定管理列表里的头像同样改圆 */
     body.xhs #persona-management-button .avatar,
     body.xhs #persona-management-button .avatar img,
