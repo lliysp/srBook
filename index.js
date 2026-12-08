@@ -1866,23 +1866,6 @@ function installSliderGuards() {
     }
 }
 
-/** 角色列表：收藏状态给个明确反馈 —— 已收藏红实心星，未收藏灰空心星 */
-function decorateCharFavorites() {
-    const block = document.getElementById('rm_print_characters_block');
-    if (!block) return;
-    block.querySelectorAll('.character_select').forEach(row => {
-        const star = row.querySelector('.ch_fav_icon');
-        if (!star) return;
-        // ST 给每一行都放了星星，只有行上有 is_fav 才是已收藏；靠换 fa-solid / fa-regular 做空心实心
-        const fav = row.classList.contains('is_fav');
-        star.classList.toggle('xhs-fav-on', fav);
-        star.classList.toggle('xhs-fav-off', !fav);
-        star.classList.toggle('fa-solid', fav);
-        star.classList.toggle('fa-regular', !fav);
-        star.title = fav ? '已收藏' : '未收藏';
-    });
-}
-
 /** 防抖的 DOM 监听（预设名、条目数要跟着原生变化） */function observeElement(target, callback) {
     if (!target || typeof MutationObserver !== 'function') return;
     let pending = 0;
@@ -2796,6 +2779,18 @@ function measureLayout() {
     ].join(' | '));
 }
 
+/** 启动遮罩还在的话，给它补一个「小红书」字标（遮罩消失得早，这里只是尽力而为） */
+function decorateLoader() {
+    const loader = document.getElementById('loader');
+    if (!loader || loader.dataset.xhsBrand) return;
+    loader.dataset.xhsBrand = '1';
+    loader.classList.add('xhs-loader');
+    const brand = document.createElement('div');
+    brand.className = 'xhs-loader-brand';
+    brand.innerHTML = '<b>小红书</b><small>你的生活兴趣社区</small>';
+    loader.appendChild(brand);
+}
+
 function boot() {
     if (state.booted) return;
     if (!document.getElementById('sheld')) return;
@@ -2811,16 +2806,7 @@ function boot() {
     buildApp();
     observeChat();
     bootAiFolds();
-    // 角色列表的收藏星：面板一开、列表一重绘就补一遍
-    const charBlock = document.getElementById('rm_print_characters_block');
-    if (charBlock) observeElement(charBlock, decorateCharFavorites);
-    observeElement(document.getElementById('right-nav-panel'), () => {
-        const block = document.getElementById('rm_print_characters_block');
-        if (!block) return;
-        observeElement(block, decorateCharFavorites);
-        decorateCharFavorites();
-    });
-    decorateCharFavorites();
+    decorateLoader();
     document.removeEventListener('click', onMessageToolClick);
     document.addEventListener('click', onMessageToolClick);
     document.addEventListener('pointerdown', () => {

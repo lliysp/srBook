@@ -1980,24 +1980,13 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         object-fit: cover !important;
     }
 
-    /* 收藏状态：已收藏 = 红实心星，未收藏 = 灰空心星（ST 原生星星永远金色、只有出现/消失） */
-    body.xhs #rm_print_characters_block .character_select .ch_fav_icon {
-        /* ST 原本用负 margin 把星星叠在头像左上角，在我们这套圆头像上会看不见，挪到行尾 */
-        order: 0 !important;
-        display: inline-block !important;
-        margin: 0 0 0 auto !important;
-        padding: 0 2px !important;
-        position: static !important;
-        font-size: 15px;
-        line-height: 1;
-    }
-
-    body.xhs #rm_print_characters_block .character_select.is_fav .ch_fav_icon {
+    /* 角色编辑那条动作栏里的「收藏」星：已收藏红、未收藏灰（这才是用户要的那个星星） */
+    body.xhs #favorite_button.fav_on {
         color: var(--xhs-red) !important;
     }
 
-    body.xhs #rm_print_characters_block .character_select:not(.is_fav) .ch_fav_icon {
-        color: #d2d2d2 !important;
+    body.xhs #favorite_button.fav_off {
+        color: #9a9a9a !important;
     }
 
     /* 用户设定管理列表里的头像同样改圆 */
@@ -3912,13 +3901,51 @@ body.xhs #xhs-app button {
    第一帧仍然是酒馆原生的样子（要彻底改得动 public/css/loader.css，那个我们不改）。 */
 #preloader,
 #loader {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100dvw !important;
+    height: 100dvh !important;
+    background: #fff !important;
     background-color: #fff !important;
     background-image: none !important;
     color: #6f6f6f !important;
+    opacity: 1 !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    z-index: 999999 !important;
 }
 
 #load-spinner {
     color: #c9c9c9 !important;
+}
+
+/* 启动页上补一个「小红书」字标（能显示多久取决于遮罩还在不在） */
+#loader.xhs-loader {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 22px !important;
+}
+
+#loader .xhs-loader-brand {
+    text-align: center;
+    order: -1;
+}
+
+#loader .xhs-loader-brand b {
+    display: block;
+    font-size: 44px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #ff2442;
+    line-height: 1;
+}
+
+#loader .xhs-loader-brand small {
+    display: block;
+    margin-top: 10px;
+    font-size: 13px;
+    letter-spacing: 5px;
+    color: #9a9a9a;
 }
