@@ -1781,9 +1781,6 @@ function createFoldHead(key) {
     wrap.dataset.fold = key;
     wrap.innerHTML = `
         <button class="xhs-fold-head" type="button" aria-expanded="true">
-            <span class="xhs-fold-mark" aria-hidden="true">
-                <svg viewBox="0 0 16 16"><path d="M4 1.2 6.8 4 4 6.8 1.2 4z M12 1.2 14.8 4 12 6.8 9.2 4z M4 9.2 6.8 12 4 14.8 1.2 12z M12 9.2 14.8 12 12 14.8 9.2 12z"/></svg>
-            </span>
             <span class="xhs-fold-title">${FOLD_TITLES[key]}</span>
             <span class="xhs-fold-value"></span>
             <span class="xhs-fold-state" hidden></span>
@@ -1952,7 +1949,9 @@ function buildAiFolds() {
         observeElement(promptManager, refresh);
     }
 
-    // 第一次进来：只展开「预设」，其余收起；全都收着时把「预设」打开，别让面板空着
+    // 第一次进来：只展开「预设」，其余收起
+    // 兜底「四个都收着 → 展开预设」只做一次（旧版本可能存成全收起），
+    // 否则用户手动把预设也收起来时会被立刻弹回去，看起来就是「收不起来」。
     const state = foldState();
     let changed = false;
     for (const key of FOLD_KEYS) {
@@ -1961,8 +1960,9 @@ function buildAiFolds() {
             changed = true;
         }
     }
-    if (FOLD_KEYS.every(key => state[key] === true)) {
-        state.preset = false;
+    if (state.foldsMigrated !== true) {
+        if (FOLD_KEYS.every(key => state[key] === true)) state.preset = false;
+        state.foldsMigrated = true;
         changed = true;
     }
     if (changed) saveSettings();

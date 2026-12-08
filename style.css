@@ -1947,8 +1947,9 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         font-size: 14px !important;
     }
 
-    /* 折叠头（对话补全预设）：一整条浅灰圆角行 + 红色菱形标记 + 右侧红三角 */
-    body.xhs .drawer-content #left-nav-panel .xhs-folded {
+    /* 折叠头（对话补全预设）：注意 #left-nav-panel 本身就是 .drawer-content，
+       所以不能再写 `.drawer-content #left-nav-panel`（那要求有另一个 drawer-content 祖先，永远不匹配） */
+    body.xhs #left-nav-panel .xhs-folded {
         display: none !important;
     }
 
@@ -1976,21 +1977,6 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
 
     body.xhs .drawer-content .xhs-fold-head:active {
         background: #efefef;
-    }
-
-    /* 「❖」：四个小红菱形，用 SVG 画（字形在安卓上会被渲染成别的样子） */
-    body.xhs .drawer-content .xhs-fold-mark {
-        flex: 0 0 auto;
-        width: 16px;
-        height: 16px;
-        display: block;
-    }
-
-    body.xhs .drawer-content .xhs-fold-mark svg {
-        display: block;
-        width: 16px;
-        height: 16px;
-        fill: var(--xhs-red);
     }
 
     body.xhs .drawer-content .xhs-fold-title {
