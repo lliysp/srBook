@@ -217,7 +217,7 @@ function setLook(patch) {
     if (typeof patch.accent === 'string' && ACCENTS.includes(patch.accent)) {
         look.accent = patch.accent;
     }
-    if (['default', 'song', 'custom'].includes(patch.font)) {
+    if (['default', 'global', 'song', 'custom'].includes(patch.font)) {
         look.font = patch.font;
     }
     if (typeof patch.fontUrl === 'string') look.fontUrl = patch.fontUrl;
@@ -338,9 +338,9 @@ function setChatPlace(key, place) {
 function addPlace(name) {
     const value = String(name || '').trim().slice(0, 12);
     if (!value) return false;
-    const list = places();
-    if (list.includes(value)) return false;
-    list.push(value);
+    // 注意：places() 现在返回的是并集（新数组），不能往里 push，必须写回 settings().places
+    if (places().includes(value)) return false;
+    settings().places.push(value);
     saveSettings();
     return true;
 }

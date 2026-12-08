@@ -2195,9 +2195,11 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         opacity: 1 !important;
     }
 
-    /* 背景面板的缩略图、档案馆的色块都是靠内联 background 画的，必须放行，否则整块变空白 */
-    body.xhs .drawer-content *:not(#bg_menu_content, #bg_menu_content *):not(.sa-theme-swatch, .sa-theme-swatch *):not(.sa-color-swatch, .sa-color-swatch *) {
-        background-image: none !important;
+    /* 面板里不要渐变（只针对样式表里的）：故意不加 !important，
+       这样任何插件用内联 style 画的色块 / 背景图（档案馆色卡、背景面板缩略图）
+       都会自动赢过这条，不用一个个加白名单 */
+    body.xhs .drawer-content * {
+        background-image: none;
     }
 
     /* 原生用半透明白当文字色（--white50a / --white30a），白底上等于隐形，
