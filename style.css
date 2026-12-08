@@ -2278,6 +2278,83 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         box-shadow: none !important;
     }
 
+    /* ---------- 世界书面板 ---------- */
+
+    /* 已启用的世界书：至少露出 5 行，别只给 3 行。
+       父级是 flex 容器，光写 height 会被 flex 压回去，必须连 min-height / flex-shrink 一起定死 */
+    body.xhs #WorldInfo #world_info {
+        height: 9em !important;
+        min-height: 9em !important;
+        flex: 0 0 auto !important;
+        padding: 4px 8px !important;
+    }
+
+    body.xhs #WorldInfo #WIMultiSelector {
+        height: auto !important;
+        min-height: 0 !important;
+    }
+
+    /* 没有条目时，空的列表容器别占位置（#world_popup 本身还要留，底部工具栏在里面） */
+    body.xhs #WorldInfo #world_popup_entries_list:empty {
+        display: none !important;
+    }
+
+    body.xhs #WorldInfo #world_popup {
+        padding-bottom: 0 !important;
+    }
+
+    /* 条目卡片：灰底和「边框」之间不要有缝，边框就用底色 */
+    body.xhs #world_popup .world_entry,
+    body.xhs #world_popup .world_entry_form {
+        background: #f5f5f5 !important;
+        border: 0 !important;
+        border-radius: 12px !important;
+        padding: 10px 12px !important;
+        margin: 8px 0 !important;
+        box-shadow: none !important;
+    }
+
+    body.xhs #world_popup .world_entry .inline-drawer-header {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: none !important;
+    }
+
+    /* 编辑条目里的「确定」以及其它按钮：不要底色和描边 */
+    body.xhs #world_popup :where(.menu_button, .menu_button_icon, button) {
+        background: none !important;
+        background-color: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* 输入框宽一点 */
+    body.xhs #world_popup :where(input.text_pole, textarea.text_pole, select.text_pole) {
+        width: 100% !important;
+        box-sizing: border-box;
+    }
+
+    /* 右下角那个拖拽斜杠不要（浏览器自带的 resize 手柄 + 酒馆的拖拽柄），全站统一去 */
+    body.xhs textarea,
+    body.xhs .text_pole,
+    body.xhs [contenteditable="true"] {
+        resize: none !important;
+    }
+
+    body.xhs ::-webkit-resizer,
+    body.xhs textarea::-webkit-resizer,
+    body.xhs .text_pole::-webkit-resizer {
+        display: none !important;
+        -webkit-appearance: none !important;
+        background: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+
+    body.xhs .drag-handle {
+        display: none !important;
+    }
+
     /* 勾选框：回到「灰底 + 深灰勾」那一版（用户明确要这版，别再改成白底灰框） */
     body.xhs .drawer-content :where(input[type="checkbox"], input[type="radio"]) {
         background-color: #d9d9d9 !important;
