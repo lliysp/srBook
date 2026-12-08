@@ -1,5 +1,5 @@
 /**
- * XHS Layout — 小红书版式 for SillyTavern 1.19
+ * XHS Layout — 仿小红书版式 for SillyTavern 1.19
  *
  * 目标：在不修改 ST 核心源码的前提下，把「首页 / 聊天详情 / 侧栏 / 输入区」
  * 重绘成小红书（RED）的三段式移动版式。
@@ -1916,16 +1916,46 @@ function renderLook() {
     }
 }
 
+/** 读 html 上的主题变量（ST 是写成内联 style 的，所以直接读 documentElement 最准） */
+function readThemeVar(name, fallback) {
+    try {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 /** 正文颜色跟随「用户设置 · 主题颜色 · 主要文本」；但白底上看不清的浅色会退回 #222 */
 function syncTextColor() {
-    let raw = '';
-    try {
-        raw = getComputedStyle(document.documentElement).getPropertyValue('--SmartThemeBodyColor').trim();
-    } catch { /* ignore */ }
+    const raw = readThemeVar('--SmartThemeBodyColor', '');
     const light = !raw || isLightColor(raw);
-    document.body.style.setProperty('--xhs-text', light ? '#222222' : raw);
-    document.body.classList.toggle('xhs-text-fallback', light);
+    const body = document.body;
+    body.style.setProperty('--xhs-text', light ? '#222222' : raw);
+    body.classList.toggle('xhs-text-fallback', light);
+
+    // 引号 / 下划线（链接）/ 斜体还是跟着主题色走，但这三个 --SmartTheme* 变量
+    // 已经被我们在 CSS 里全局灰阶化（否则原生面板会黑底白字）。
+    // 所以在 body 上把用户选的原始颜色抄进自己的 --xhs-*，CSS 只认这一份。
+    // 白底上太浅的色不换掉色相，而是按亮度整体压暗到能看清为止。
+    const quote = readThemeVar('--SmartThemeQuoteColor', '');
+    const underline = readThemeVar('--SmartThemeUnderlineColor', '');
+    const italics = readThemeVar('--SmartThemeEmColor', '');
+    body.style.setProperty('--xhs-quote', readableColor(quote, .55) || '#5c5c5c');
+    body.style.setProperty('--xhs-underline', readableColor(underline, .55) || '#2f5d8a');
+    body.style.setProperty('--xhs-em', readableColor(italics, .6) || (light ? '#555555' : raw));
     return { raw, light };
+}
+
+/** 白底上太浅的颜色按亮度比例压暗（保留色相），已经够深的原样返回 */
+function readableColor(color, maxLuminance = .55) {
+    const match = String(color).match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
+    if (!match) return '';
+    const channels = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const luminance = (0.299 * channels[0] + 0.587 * channels[1] + 0.114 * channels[2]) / 255;
+    if (luminance <= maxLuminance) return String(color).trim();
+    const k = maxLuminance / Math.max(luminance, 0.001);
+    const [r, g, b] = channels.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
+    return `rgb(${r}, ${g}, ${b})`;
 }
 
 /** 粗略判断颜色是否太浅（白底上看不清） */
@@ -2105,6 +2135,7 @@ function decorateMessages() {
 
         // 0 楼：复用一次顶栏当作者信息
         let headNode = null;
+        let authorBar = null;
         if (Number(mesid) === 0) {
             mes.classList.add('xhs-first');
             const bar = document.createElement('div');
@@ -2115,6 +2146,7 @@ function decorateMessages() {
                 <button class="xhs-author-follow" data-xhs="follow">关注</button>
                 <button class="xhs-author-share" data-xhs="share"><i class="fa-solid fa-arrow-up-from-bracket"></i></button>`;
             block.insertBefore(bar, block.firstChild);
+            authorBar = bar;
         } else {
             const head = document.createElement('div');
             head.className = 'xhs-msg-head';
@@ -2124,16 +2156,22 @@ function decorateMessages() {
             headNode = head;
         }
 
-        // 思考过程的操作按钮：和「作者」标签并排（只有真有思考内容的消息才加）
+        // 思考过程的操作按钮：固定在「作者 / 名字」那一行，展开收起都在同一处
         const details = mes.querySelector('.mes_reasoning_details');
         const reasoningText = details?.querySelector('.mes_reasoning')?.textContent?.trim() || '';
-        if (details && reasoningText && !isUser && headNode && !headNode.querySelector('.xhs-reasoning-actions')) {
+        const host = headNode || authorBar;
+        if (details && reasoningText && !isUser && host && !host.querySelector('.xhs-reasoning-actions')) {
             const row = document.createElement('div');
             row.className = 'xhs-reasoning-actions';
             row.innerHTML = '<button data-xhs="r-close" title="收起" aria-label="收起"><i class="fa-solid fa-chevron-up"></i></button>'
                 + '<button data-xhs="r-copy" title="复制" aria-label="复制"><i class="fa-regular fa-copy"></i></button>'
                 + '<button data-xhs="r-edit" title="编辑" aria-label="编辑"><i class="fa-solid fa-pen"></i></button>';
-            headNode.appendChild(row);
+            if (authorBar) {
+                // 0 楼：插在「关注」前面，别跑到分享按钮后面
+                authorBar.insertBefore(row, authorBar.querySelector('.xhs-author-follow'));
+            } else {
+                headNode.appendChild(row);
+            }
         }
 
         const foot = document.createElement('div');

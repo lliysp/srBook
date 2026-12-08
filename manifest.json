@@ -1,12 +1,12 @@
 {
-  "display_name": "srBook (小红书版式)",
+  "display_name": "srBook (仿小红书版式)",
   "loading_order": 120,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "lliysp",
-  "version": "0.6.0-beta",
+  "version": "0.6.1-beta",
   "minimum_client_version": "1.13.0",
   "auto_update": false
 }

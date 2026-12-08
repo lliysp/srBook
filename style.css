@@ -1,5 +1,5 @@
 /**
- * XHS Layout — 小红书版式
+ * XHS Layout — 仿小红书版式
  * v0.1：顶栏 + 首页信息流 + 输入区（仅移动端生效）
  */
 
@@ -324,14 +324,20 @@ body.xhs-home #chat {
 
 /* ---------- 瀑布流 ---------- */
 
+/* 首页网格：必须是「从左到右、再从上到下」= 时间倒序的正常阅读顺序。
+   之前用 column-count:2（多栏排版是「先竖着排满左栏，再排右栏」），
+   于是第 2 张会跑到左栏底部去，读起来就乱了。用 grid 按行流式排。 */
 #xhs-app .xhs-grid {
-    column-count: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     column-gap: 6px;
+    row-gap: 8px;
+    align-items: start;
 }
 
 #xhs-app .xhs-card {
-    break-inside: avoid;
-    margin: 0 0 8px;
+    margin: 0;
+    min-width: 0;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: opacity .12s ease;
@@ -465,7 +471,7 @@ body.xhs-home #chat {
 /* ---------- 空状态 ---------- */
 
 #xhs-app .xhs-empty {
-    column-span: all;
+    grid-column: 1 / -1;
     padding: 56px 18px;
     text-align: center;
     color: var(--xhs-sub);
@@ -502,6 +508,7 @@ body.xhs-home #chat {
 
 /* ---------- 输入区 ---------- */
 
+/* 上下留白对称：胶囊上面 6px、胶囊和按钮之间 6px、按钮下面 6px */
 body.xhs #send_form {
     display: block;
     position: relative;
@@ -511,7 +518,7 @@ body.xhs #send_form {
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    padding: 2px 10px max(env(safe-area-inset-bottom), 8px);
+    padding: 6px 10px max(env(safe-area-inset-bottom), 6px);
 }
 
 /* 原生 placeholder 现在就是唯一可见的文案 */
@@ -529,14 +536,14 @@ body.xhs #send_textarea {
     order: 1;
     flex: 0 0 100%;
     width: 100% !important;
-    min-height: 38px;
+    min-height: 40px;
     max-height: 96px;
     border: 0 !important;
     border-radius: 18px !important;
     background: #fff !important;
     box-shadow: none !important;
-    margin: 4px 0 2px;
-    padding: 9px 14px;
+    margin: 0 0 6px;
+    padding: 10px 14px;
     font-size: 14px;
     line-height: 1.35;
     color: var(--xhs-ink);
@@ -2207,29 +2214,300 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
     }
 }
 
-/* ---------- 所有浮层统一白底：别留主题那层半透明深色 ---------- */
+/* ---------- 移动端：主题变量一次性灰阶化 ---------- */
 
+/* 原生还有一大堆表面直接吃 --SmartTheme*（聊天记录、对话框、世界书、角色弹窗…），
+   一条一条写死永远写不完（这就是「还有很多地方没被覆盖」的根因）。
+   这里在 body 上把它们兜底改成白底深字：凡是没被单独覆盖过的原生表面，至少不会再是深色。
+   正文/引号/斜体/下划线的「跟随主题色」由 JS 抄进 --xhs-*，不受这里影响。 */
 @media (max-width: 768px) {
-    body.xhs :where(.options-content, #sd_dropdown, #character_popup, .popup, .popup_body,
-        .drawer-content, .floating_panel, .list-group) {
+    body.xhs {
+        --SmartThemeBodyColor: #333333;
+        --SmartThemeEmColor: #1f1f1f;
+        --SmartThemeQuoteColor: #6b6b6b;
+        --SmartThemeUnderlineColor: #e0e0e0;
+        --SmartThemeBorderColor: #ececec;
+        --SmartThemeBlurTintColor: #ffffff;
+        --SmartThemeChatTintColor: #ffffff;
+        --SmartThemeUserMesBlurTintColor: #ffffff;
+        --SmartThemeBotMesBlurTintColor: #ffffff;
+        --SmartThemeShadowColor: rgba(0, 0, 0, .08);
+        --SmartThemeBlurStrength: 0px;
+        --white30a: rgba(255, 255, 255, .6);
+        --black30a: rgba(0, 0, 0, .04);
+        --black70a: rgba(0, 0, 0, .35);
+        --grey30a: rgba(0, 0, 0, .06);
+        --SmartThemeCheckboxBgColorR: 200;
+        --SmartThemeCheckboxBgColorG: 200;
+        --SmartThemeCheckboxBgColorB: 195;
+    }
+
+    /* 原生顶栏本体在我们自绘的顶栏下面，正常情况下看不见；防止边缘透出一条深色 */
+    body.xhs #top-bar {
         background-color: #fff !important;
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
-        --SmartThemeBlurTintColor: #ffffff;
-        --SmartThemeChatTintColor: #ffffff;
-        --SmartThemeBodyColor: #333333;
-        --SmartThemeEmColor: #1f1f1f;
-        --SmartThemeBorderColor: #e8e8e8;
+    }
+}
+
+/* ---------- 所有浮层统一白底：别留主题那层半透明深色 ---------- */
+
+@media (max-width: 768px) {
+    body.xhs :where(#dialogue_popup, #dialogue_popup_holder, dialog.popup, .popup-body, .popup-content,
+        #character_popup, #world_popup, #export_format_popup, #completion_prompt_manager_popup,
+        #logprobsViewer, #cfgConfig, #floatingPrompt, .floating_panel, .list-group, #sd_dropdown,
+        .options-content, .drawer-content) {
+        background-color: #fff !important;
+        background-image: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border-color: #ececec !important;
+        color: #333333 !important;
+    }
+
+    /* 遮罩别用主题那层 0.7 的黑：手机上会把整页压死 */
+    body.xhs #shadow_popup,
+    body.xhs #shadow_select_chat_popup {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        background-color: rgba(0, 0, 0, .3) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+
+    /* 对话框：居中卡片，别贴边、别用 90vw 的宽度 */
+    body.xhs #dialogue_popup {
+        position: fixed !important;
+        top: 50% !important;
+        width: calc(100vw - 36px) !important;
+        max-width: calc(100vw - 36px) !important;
+        max-height: 76dvh !important;
+        padding: 14px !important;
+        border: 0 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, .16) !important;
     }
 
     /* 弹窗里那些黑描边、深色按钮一起改成灰阶 */
-    body.xhs :where(.popup, .popup_body) :where(div, li, a, button, input, select, textarea) {
+    body.xhs :where(#dialogue_popup, #character_popup, #world_popup, dialog.popup) :where(div, li, a, button, input, select, textarea) {
         border-color: #ececec !important;
     }
 
-    body.xhs :where(.popup, .popup_body) :where(.menu_button, button.menu_button) {
+    body.xhs :where(#dialogue_popup, #character_popup, #world_popup, dialog.popup) :where(.menu_button, button.menu_button) {
         background-color: #f5f5f5 !important;
         color: #333333 !important;
+    }
+}
+
+/* ---------- toastr：原生是黑底提示条，改成白底灰阶 ---------- */
+
+@media (max-width: 768px) {
+    body.xhs #toast-container > div {
+        border-radius: 12px !important;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, .14) !important;
+        opacity: 1 !important;
+        font-size: 13px !important;
+        background-image: none !important;
+        padding: 10px 12px !important;
+    }
+
+    body.xhs #toast-container .toast,
+    body.xhs #toast-container .toast-info {
+        background-color: #f5f5f5 !important;
+        color: #333333 !important;
+    }
+
+    body.xhs #toast-container .toast-success {
+        background-color: #f1faf3 !important;
+        color: #17803d !important;
+    }
+
+    body.xhs #toast-container .toast-warning {
+        background-color: #fff8ec !important;
+        color: #9a5b00 !important;
+    }
+
+    body.xhs #toast-container .toast-error {
+        background-color: #fff1f2 !important;
+        color: #c81e2a !important;
+    }
+
+    body.xhs #toast-container .toast-progress {
+        background-color: rgba(0, 0, 0, .18) !important;
+    }
+}
+
+/* ---------- 聊天记录（原生浮窗）：改成占满全屏的二级页 ---------- */
+
+/* 原生是 absolute 居中浮窗：max-width 跟着 --sheldWidth（手机上 50vw）、
+   背景是主题半透明层、外面压一层 0.7 的黑。手机上直接变成一个白底整页。 */
+@media (max-width: 768px) {
+    body.xhs #shadow_select_chat_popup {
+        background-color: transparent !important;
+        z-index: 4100;
+    }
+
+    body.xhs #select_chat_popup {
+        position: absolute !important;
+        left: 0 !important;
+        right: 0 !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: calc(12px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom)) !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background-color: #fff !important;
+        background-image: none !important;
+        overflow: hidden !important;
+    }
+
+    body.xhs #select_chat_popup > div[name="selectChatPopupHeader"] {
+        position: relative;
+        display: flex !important;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 0 32px 10px 0;
+        border-bottom: 1px solid #f2f2f2;
+    }
+
+    body.xhs #selectChatPopupHeaderText {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 16px !important;
+        font-weight: 600 !important;
+        color: #1f1f1f !important;
+        text-align: left !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    body.xhs #selectChatPopupHeaderText .notes-link {
+        color: #c9c9c9 !important;
+        font-size: 13px;
+    }
+
+    /* 空的导入表单容器，别占一行 */
+    body.xhs #select_chat_import {
+        display: none !important;
+    }
+
+    /* 工具按钮：小灰丸 */
+    body.xhs #newChatFromManageScreenButton,
+    body.xhs #chat_import_button {
+        flex: 0 0 auto;
+        padding: 5px 12px !important;
+        border: 0 !important;
+        border-radius: 999px !important;
+        background: #f5f5f5 !important;
+        box-shadow: none !important;
+        color: #333333 !important;
+        font-size: 13px !important;
+        white-space: nowrap;
+    }
+
+    body.xhs #newChatFromManageScreenButton i,
+    body.xhs #chat_import_button i {
+        margin-right: 4px;
+        font-size: 12px;
+        color: #6a6a6a;
+    }
+
+    /* 关闭：右上角，别跟按钮挤在一行 */
+    body.xhs #select_chat_cross {
+        position: absolute !important;
+        top: 2px;
+        right: 0;
+        width: 30px;
+        height: 30px;
+        line-height: 30px;
+        font-size: 18px !important;
+        color: #b0b0b0 !important;
+        opacity: 1 !important;
+    }
+
+    /* 搜索：独占一行 */
+    body.xhs #select_chat_search {
+        flex: 1 1 100%;
+        height: 36px !important;
+        padding: 0 12px !important;
+        border: 0 !important;
+        border-radius: 10px !important;
+        background: #f5f5f5 !important;
+        box-shadow: none !important;
+        color: #333333 !important;
+        font-size: 13px !important;
+    }
+
+    body.xhs #select_chat_search::placeholder {
+        color: #b0b0b0 !important;
+    }
+
+    /* 列表 */
+    body.xhs #select_chat_div {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: 4px 0 0 !important;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body.xhs #select_chat_div .select_chat_block_wrapper {
+        border-bottom: 1px solid #f4f4f4;
+    }
+
+    body.xhs #select_chat_div .select_chat_block {
+        margin: 0 !important;
+        padding: 10px 2px 12px !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: none !important;
+    }
+
+    body.xhs #select_chat_div .select_chat_block[highlight] {
+        background: #fff5f6 !important;
+    }
+
+    body.xhs #select_chat_div .select_chat_block_filename {
+        font-size: 14px !important;
+        font-weight: 500 !important;
+        color: #1f1f1f !important;
+        opacity: 1 !important;
+    }
+
+    body.xhs #select_chat_div .select_chat_block_filename_item {
+        font-size: 12px !important;
+        color: #9a9a9a !important;
+        opacity: 1 !important;
+    }
+
+    body.xhs #select_chat_div .select_chat_block_mes {
+        margin-top: 4px;
+        font-size: 12px !important;
+        line-height: 1.55 !important;
+        color: #8a8a8a !important;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+
+    body.xhs #select_chat_div .select_chat_actions > div,
+    body.xhs #select_chat_div .renameChatButton {
+        color: #b6b6b6 !important;
+        opacity: 1 !important;
+    }
+
+    body.xhs #select_chat_div .select_chat_actions > div:hover,
+    body.xhs #select_chat_div .renameChatButton:hover {
+        color: #6a6a6a !important;
     }
 }
 
@@ -2304,6 +2582,9 @@ body.xhs.xhs-chat #chat .xhs-swipe-label {
 body.xhs.xhs-chat #chat .xhs-folded {
     display: flex;
     align-items: flex-start;
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
     gap: 10px;
     padding: 18px 14px 26px;
 }
@@ -2754,6 +3035,10 @@ body.xhs.xhs-chat #chat .xhs-comments-bar {
     display: flex;
     align-items: center;
     gap: 8px;
+    /* #chat 是 align-items:start 的 flex 列，不给宽度会缩成内容宽度（横线只剩半根） */
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
     margin-top: 4px;
     padding: 16px 14px 10px;
     border-top: 1px solid #f2f2f2;
@@ -2794,14 +3079,10 @@ body.xhs.xhs-chat #chat .mes.xhs-reasoning-open .mes_reasoning {
     white-space: pre-wrap;
 }
 
+/* 原生那排思考按钮（在思考内容下面）整排干掉：
+   收起 / 复制 / 编辑 三个图标固定放在作者那一行，展开也不会多出一套跑到别处 */
 body.xhs.xhs-chat #chat .mes .mes_reasoning_actions {
     display: none !important;
-    gap: 6px;
-    margin: 6px 0 10px;
-}
-
-body.xhs.xhs-chat #chat .mes.xhs-reasoning-open .mes_reasoning_actions {
-    display: flex !important;
 }
 
 /* 自绘的思考操作按钮：和「作者」标签并排，只有图标 */
@@ -2991,24 +3272,25 @@ body.xhs #chat .mes_text h6 {
     color: var(--xhs-text, #222) !important;
 }
 
-/* 双引号/引用文本、斜体、下划线各自跟随主题颜色（这几条不能进上面的统一颜色列表） */
+/* 双引号/引用文本、斜体、下划线各自跟随主题颜色（这几条不能进上面的统一颜色列表）。
+   --SmartTheme* 已被全局灰阶化，所以读 JS 抄出来的 --xhs-* 快照。 */
 body.xhs #chat .mes_text q,
 body.xhs #chat .mes_text q * {
-    color: var(--SmartThemeQuoteColor, #c66) !important;
+    color: var(--xhs-quote, #7a7a7a) !important;
 }
 
 body.xhs #chat .mes_text u,
 body.xhs #chat .mes_text u * {
-    color: var(--SmartThemeUnderlineColor, #2f5d8a) !important;
+    color: var(--xhs-underline, #2f5d8a) !important;
 }
 
 body.xhs #chat .mes_text a {
-    color: var(--SmartThemeUnderlineColor, #2f5d8a) !important;
+    color: var(--xhs-underline, #2f5d8a) !important;
     text-decoration: underline;
 }
 
 body.xhs #chat .mes_text :where(em, i, cite) {
-    color: var(--SmartThemeEmColor, var(--xhs-text, #222)) !important;
+    color: var(--xhs-em, var(--xhs-text, #222)) !important;
 }
 
 body.xhs #chat .mes_text code {
@@ -3021,11 +3303,11 @@ body.xhs #chat .mes_text code {
 }
 
 body.xhs #chat .mes_text blockquote {
-    border-left: 3px solid var(--SmartThemeQuoteColor, #f0f0f0) !important;
+    border-left: 3px solid var(--xhs-quote, #f0f0f0) !important;
     background: none !important;
     padding-left: 10px;
     margin: 8px 0;
-    color: var(--SmartThemeQuoteColor, #555) !important;
+    color: var(--xhs-quote, #555) !important;
 }
 
 body.xhs #chat .mes_reasoning,
