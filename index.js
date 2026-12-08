@@ -2157,6 +2157,9 @@ function syncTextColor() {
     const light = !raw || isLightColor(raw);
     const body = document.body;
     body.style.setProperty('--xhs-text', light ? '#222222' : raw);
+    // 界面文字也跟着「主题颜色 · 主要文本」走（太浅就退回深灰，保证白底看得见）。
+    // 写在 body 的内联样式上，能压过样式表里那句兜底的 #333333。
+    body.style.setProperty('--SmartThemeBodyColor', light ? '#333333' : raw);
     body.classList.toggle('xhs-text-fallback', light);
 
     // 引号 / 下划线（链接）/ 斜体还是跟着主题色走，但这三个 --SmartTheme* 变量

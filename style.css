@@ -1974,8 +1974,8 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         border: 0;
         border-radius: 14px;
         background: #f5f5f5;
-        color: #1f1f1f;
-        font-size: 15px;
+        color: inherit;
+        font-size: 1.05em;
         font-weight: 500;
         text-align: left;
         cursor: pointer;
@@ -2126,11 +2126,40 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
 
     body.xhs .drawer-content {
         padding: 12px !important;
-        font-size: 14px;
-        --mainFontSize: 14px;
+        /* 跟着酒馆的「字体比例」走：--mainFontSize = fontScale * 15px，不要再写死 14px，
+           否则用户在设置里调字号，面板一点反应都没有 */
+        font-size: var(--mainFontSize, 14px);
         /* 收藏星标 / 当前角色用我们的强调色和灰阶，不要主题的黄和蓝 */
         --golden: var(--xhs-red);
         --active: #1f1f1f;
+    }
+
+    /* 预设条目列表：字小一点，去掉前面的拖拽柄和类型图标 */
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: .86em;
+        padding: 7px 4px !important;
+    }
+
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt > .drag-handle,
+    body.xhs #left-nav-panel .completion_prompt_manager_prompt_name > .fa-fw {
+        display: none !important;
+    }
+
+    body.xhs #left-nav-panel .completion_prompt_manager_prompt_name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    body.xhs #left-nav-panel .prompt_manager_prompt_tokens {
+        flex: 0 0 auto;
+        font-size: .9em;
+        color: #b0b0b0;
     }
 
     /* 描边全部去掉（分组用色块，不画线） */
@@ -2211,27 +2240,28 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
     body.xhs .drawer-content input[type="range"]::-webkit-slider-runnable-track {
         height: 5px !important;
         border-radius: 3px !important;
-        background: #e2e2e2 !important;
+        background: #ececec !important;
         box-shadow: none !important;
     }
 
+    /* 滑块头：白底 + 细边框（不要再实心深灰） */
     body.xhs .drawer-content input[type="range"]::-webkit-slider-thumb {
         -webkit-appearance: none !important;
         appearance: none !important;
-        width: 16px !important;
-        height: 16px !important;
-        margin-top: -6px !important;
-        border: 0 !important;
+        width: 18px !important;
+        height: 18px !important;
+        margin-top: -6.5px !important;
+        border: 1.5px solid #cfcfcf !important;
         border-radius: 50% !important;
-        background: #6a6a6a !important;
+        background: #fff !important;
         box-shadow: none !important;
     }
 
     body.xhs .drawer-content .neo-range-slider::-webkit-slider-thumb {
-        background: #555555 !important;
-        border: 0 !important;
-        width: 16px !important;
-        height: 16px !important;
+        background: #fff !important;
+        border: 1.5px solid #cfcfcf !important;
+        width: 18px !important;
+        height: 18px !important;
         border-radius: 50% !important;
     }
 
@@ -2367,7 +2397,8 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
         border-color: #ececec !important;
-        color: #333333 !important;
+        /* 文字色跟着「主题颜色 · 主要文本」走（太浅时 JS 会把它压成深灰） */
+        color: var(--SmartThemeBodyColor, #333333) !important;
     }
 
     /* 遮罩别用主题那层 0.7 的黑：手机上会把整页压死 */
