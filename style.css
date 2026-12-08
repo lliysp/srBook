@@ -2546,9 +2546,13 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         border-color: #ececec !important;
     }
 
-    body.xhs :where(#dialogue_popup, #character_popup, #world_popup, dialog.popup) :where(.menu_button, button.menu_button) {
-        background-color: #f5f5f5 !important;
-        color: #333333 !important;
+    /* 弹窗（含世界书的「确定」这类）里的按钮：同样不要底色和描边 */
+    body.xhs :where(#dialogue_popup, #character_popup, #world_popup, dialog.popup) :where(.menu_button, button.menu_button, button) {
+        background: none !important;
+        background-color: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        color: inherit !important;
     }
 }
 
