@@ -2637,6 +2637,37 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         color: var(--SmartThemeBodyColor, #333333) !important;
     }
 
+    /* 浮层一律不要描边和投影（用户反复强调：边框全部去掉） */
+    body.xhs :where(#dialogue_popup, #dialogue_popup_holder, dialog.popup, .popup, .popup-body,
+        .popup-content, #character_popup, #world_popup, #export_format_popup,
+        #completion_prompt_manager_popup, .floating_panel, .options-content, .drawer-content) {
+        border: 0 !important;
+        outline: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* 弹层里的输入框 / 下拉框：别跟着主题变成黑底 */
+    body.xhs :where(#dialogue_popup, dialog.popup, #character_popup, #world_popup) :where(select, input, textarea) {
+        background: #f5f5f5 !important;
+        background-color: #f5f5f5 !important;
+        color: #333 !important;
+        border: 0 !important;
+    }
+
+    /* 下拉 / 多选的选中项：浅灰，不要系统那个深灰 */
+    body.xhs option:checked,
+    body.xhs select option:checked {
+        background: #e6e6e6 linear-gradient(0deg, #e6e6e6, #e6e6e6) !important;
+        color: #333 !important;
+    }
+
+    /* 多选列表的选中高亮走 accent-color，光写 option:checked 在 Chromium 上不生效 */
+    body.xhs select,
+    body.xhs select[multiple],
+    body.xhs #world_info {
+        accent-color: #d9d9d9 !important;
+    }
+
     /* 遮罩别用主题那层 0.7 的黑：手机上会把整页压死 */
     body.xhs #shadow_popup,
     body.xhs #shadow_select_chat_popup {

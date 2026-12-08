@@ -314,7 +314,14 @@ async function uploadFont(file) {
 }
 
 function places() {
-    return settings().places;
+    const store = settings();
+    // 只要给某个存档设过地点，这个城市就算「我的地点」——不能只依赖 places 数组，
+    // 否则老版本数据（或 places 被清过一次）会出现「卡片上有城市、列表里却是空的」
+    const set = new Set(store.places);
+    for (const value of Object.values(store.chatPlaces)) {
+        if (value) set.add(value);
+    }
+    return [...set];
 }
 
 function chatPlace(key) {
