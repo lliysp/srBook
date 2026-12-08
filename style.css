@@ -2135,12 +2135,23 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
     }
 
     /* 预设条目列表：字小一点，去掉前面的拖拽柄和类型图标 */
+    /* 两边留白收紧：原生在 section 外面还多让了 6px，列表自己又有 11px 内边距 */
+    body.xhs #left-nav-panel .xhs-entries-section {
+        margin-left: -6px !important;
+        margin-right: -6px !important;
+    }
+
+    body.xhs #left-nav-panel #completion_prompt_manager_list {
+        padding: 8px 8px !important;
+        margin: 4px 0 !important;
+    }
+
     body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt {
         display: flex;
         align-items: center;
         gap: 4px;
         font-size: .86em;
-        padding: 7px 4px !important;
+        padding: 6px 2px !important;
     }
 
     body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt > .drag-handle,
@@ -2160,6 +2171,17 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         flex: 0 0 auto;
         font-size: .9em;
         color: #b0b0b0;
+    }
+
+    /* 条目开关：开着是小红色（原生给了 opacity .4，会把红冲成粉，这里提回来），关着是浅灰 */
+    body.xhs #left-nav-panel .prompt-manager-toggle-action.fa-toggle-on {
+        color: var(--xhs-red) !important;
+        opacity: 1 !important;
+    }
+
+    body.xhs #left-nav-panel .prompt-manager-toggle-action.fa-toggle-off {
+        color: #c9c9c9 !important;
+        opacity: .8 !important;
     }
 
     /* 描边全部去掉（分组用色块，不画线） */
