@@ -3930,7 +3930,11 @@ body.xhs #xhs-app button {
 
 #loader .xhs-loader-brand {
     text-align: center;
-    order: -1;
+    order: 1;
+}
+
+#loader #load-spinner {
+    order: 2;
 }
 
 #loader .xhs-loader-brand b {
