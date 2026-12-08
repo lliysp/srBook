@@ -1759,7 +1759,14 @@ function foldTargets(key) {
 /** 把状态套到标题和内容上（不改状态本身） */
 function applyFold(key) {
     const collapsed = foldState()[key] === true;
-    for (const node of foldTargets(key)) node.classList.toggle('xhs-folded', collapsed);
+    if (key === 'advanced') {
+        // 高级选项里还嵌着「预设条目」这一整段（原生结构就是套在 #openai_settings 里的），
+        // 所以不能整块 display:none，只藏采样器，预设条目单独一段留着自己折叠。
+        document.getElementById('advanced-ai-config-block')
+            ?.classList.toggle('xhs-adv-collapsed', collapsed);
+    } else {
+        for (const node of foldTargets(key)) node.classList.toggle('xhs-folded', collapsed);
+    }
     const wrap = foldWrap(key);
     if (!wrap) return;
     wrap.classList.toggle('is-collapsed', collapsed);
@@ -1935,6 +1942,10 @@ function buildAiFolds() {
 
     const promptManager = document.getElementById('completion_prompt_manager');
     if (promptManager && !foldWrap('entries')) {
+        // 原生把「预设条目」套在 #openai_settings 里面的一个 .range-block 里；
+        // 给它打个标记，这样「高级选项」收起时它是独立的一段，不会被一起藏掉。
+        const section = promptManager.closest('.range-block') || promptManager.parentElement;
+        section?.classList.add('xhs-entries-section');
         const wrap = createFoldHead('entries');
         promptManager.parentElement.insertBefore(wrap, promptManager);
         const value = wrap.querySelector('.xhs-fold-value');

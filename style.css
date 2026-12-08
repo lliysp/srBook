@@ -1953,6 +1953,12 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         display: none !important;
     }
 
+    /* 高级选项收起：只藏采样器那几块，「预设条目」是独立的一段，留着自己折叠 */
+    body.xhs #left-nav-panel #advanced-ai-config-block.xhs-adv-collapsed > *:not(#openai_settings),
+    body.xhs #left-nav-panel #advanced-ai-config-block.xhs-adv-collapsed #openai_settings > *:not(.xhs-entries-section) {
+        display: none !important;
+    }
+
     body.xhs .drawer-content .xhs-fold {
         width: 100%;
         margin: 0 0 10px;
@@ -2000,42 +2006,40 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         white-space: nowrap;
     }
 
-    /* 「已锁定 / 未锁定」小胶囊 */
+    /* 「已锁定 / 未锁定」：不填底色，浅灰字 */
     body.xhs .drawer-content .xhs-fold-state {
         flex: 0 0 auto;
         display: inline-flex;
         align-items: center;
         gap: 4px;
         height: 24px;
-        padding: 0 9px;
+        padding: 0 2px;
         border-radius: 12px;
+        background: none;
         font-size: 12px;
         font-weight: 400;
         line-height: 1;
+        color: #b0b0b0;
     }
 
     body.xhs .drawer-content .xhs-fold-state[hidden] {
         display: none !important;
     }
 
-    body.xhs .drawer-content .xhs-fold-state.is-on {
-        background: #ffe9ec;
-        color: var(--xhs-red);
-    }
-
+    body.xhs .drawer-content .xhs-fold-state.is-on,
     body.xhs .drawer-content .xhs-fold-state.is-off {
-        background: #ececec;
-        color: #8a8a8a;
+        background: none;
+        color: #b0b0b0;
     }
 
-    /* 右侧红三角：收起是 ▸，展开转 90° 变 ▾ */
+    /* 右侧小三角：收起是 ▸，展开转 90° 变 ▾ */
     body.xhs .drawer-content .xhs-fold-caret {
         flex: 0 0 auto;
         width: 0;
         height: 0;
         border-top: 6px solid transparent;
         border-bottom: 6px solid transparent;
-        border-left: 8px solid var(--xhs-red);
+        border-left: 8px solid #c2c2c2;
         transition: transform .15s ease;
     }
 
