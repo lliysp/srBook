@@ -2255,6 +2255,29 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         --SmartThemeCheckboxBgColorB: 195;
     }
 
+    /* API 连接配置 / 高级格式化设置：图标按钮和文字按钮都不要灰底（用户要求） */
+    body.xhs :where(#rm_api_block, #AdvancedFormatting) :where(.menu_button, .menu_button_icon, button, .right_menu_button, .fa-solid, .fa-regular) {
+        background: none !important;
+        background-color: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* 九个面板里的按钮一律不要底色、不要描边（用户：所有界面的按钮都不要） */
+    body.xhs .drawer-content .menu_button,
+    body.xhs .drawer-content .menu_button_icon,
+    body.xhs .drawer-content button,
+    body.xhs .drawer-content .right_menu_button,
+    body.xhs .drawer-content .interactable,
+    body.xhs .drawer-content input[type="button"],
+    body.xhs .drawer-content input[type="submit"] {
+        background: none !important;
+        background-color: transparent !important;
+        background-image: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
     /* 勾选框：回到「灰底 + 深灰勾」那一版（用户明确要这版，别再改成白底灰框） */
     body.xhs .drawer-content :where(input[type="checkbox"], input[type="radio"]) {
         background-color: #d9d9d9 !important;
