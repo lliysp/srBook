@@ -1718,7 +1718,12 @@ function handleSidebarClick(event) {
     openNativeDrawer(drawerId);
 }
 
-// ---------------------------------------------------------------- 对话补全预设：折叠 + 滑块锁（内置 ST-Folio 的功能）
+// ---------------------------------------------------------------- 对话补全预设：折叠 + 滑块锁（移植自 ST-Folio）
+
+/* 这一块是 ST-Folio 的实现搬过来的（作者同一个，MIT）：
+   四个模块（预设 / 参数调整 / 高级选项 / 预设条目）点击折叠、记住状态、
+   预设名与条目数实时显示、滑动条防误触锁、顶部提示行归位。
+   只把外观换成了 srBook 的样式，状态从 localStorage 挪到扩展设置里。 */
 
 const FOLD_KEYS = ['preset', 'params', 'advanced', 'entries'];
 const FOLD_TITLES = { preset: '预设', params: '参数调整', advanced: '高级选项', entries: '预设条目' };
@@ -1728,6 +1733,12 @@ const FOLD_TARGETS = {
     advanced: ['advanced-ai-config-block'],
     entries: ['completion_prompt_manager'],
 };
+const PRESET_SELECTS = [
+    'settings_preset',
+    'settings_preset_novel',
+    'settings_preset_openai',
+    'settings_preset_textgenerationwebui',
+];
 
 function foldState() {
     const store = settings();
@@ -1735,26 +1746,74 @@ function foldState() {
     return store.folds;
 }
 
-function applyFold(key, collapsed) {
-    for (const id of FOLD_TARGETS[key] || []) {
-        document.getElementById(id)?.classList.toggle('xhs-folded', collapsed);
-    }
-    for (const node of document.querySelectorAll(`.xhs-fold[data-fold="${key}"]`)) {
-        node.classList.toggle('is-collapsed', collapsed);
-    }
-    foldState()[key] = collapsed;
+function foldWrap(key) {
+    return document.querySelector(`#left-nav-panel .xhs-fold[data-fold="${key}"]`);
+}
+
+function foldTargets(key) {
+    return (FOLD_TARGETS[key] || [])
+        .map(id => document.getElementById(id))
+        .filter(Boolean);
+}
+
+/** 把状态套到标题和内容上（不改状态本身） */
+function applyFold(key) {
+    const collapsed = foldState()[key] === true;
+    for (const node of foldTargets(key)) node.classList.toggle('xhs-folded', collapsed);
+    const wrap = foldWrap(key);
+    if (!wrap) return;
+    wrap.classList.toggle('is-collapsed', collapsed);
+    wrap.querySelector('.xhs-fold-head')?.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+}
+
+function toggleFold(key) {
+    if (!FOLD_KEYS.includes(key)) return;
+    const state = foldState();
+    state[key] = !state[key];
     saveSettings();
+    applyFold(key);
+}
+
+/** 折叠头：红色菱形 + 标题 + 值 + 徽章 + 红三角（整行可点，键盘也认） */
+function createFoldHead(key) {
+    const wrap = document.createElement('div');
+    wrap.className = 'xhs-fold';
+    wrap.dataset.fold = key;
+    wrap.innerHTML = `
+        <button class="xhs-fold-head" type="button" aria-expanded="true">
+            <span class="xhs-fold-mark" aria-hidden="true">
+                <svg viewBox="0 0 16 16"><path d="M4 1.2 6.8 4 4 6.8 1.2 4z M12 1.2 14.8 4 12 6.8 9.2 4z M4 9.2 6.8 12 4 14.8 1.2 12z M12 9.2 14.8 12 12 14.8 9.2 12z"/></svg>
+            </span>
+            <span class="xhs-fold-title">${FOLD_TITLES[key]}</span>
+            <span class="xhs-fold-value"></span>
+            <span class="xhs-fold-state" hidden></span>
+            <i class="xhs-fold-caret" aria-hidden="true"></i>
+        </button>`;
+    const head = wrap.querySelector('.xhs-fold-head');
+    head.addEventListener('click', event => {
+        // 徽章自己处理点击（只锁滑块，不折叠）
+        if (event.target.closest('.xhs-fold-state')) return;
+        toggleFold(key);
+    });
+    head.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        toggleFold(key);
+    });
+    return wrap;
 }
 
 function syncSliderLock() {
     const locked = Boolean(foldState().sliderLock);
     document.body.classList.toggle('xhs-slider-lock', locked);
-    for (const badge of document.querySelectorAll('.xhs-fold-state')) {
-        badge.hidden = badge.closest('.xhs-fold')?.dataset.fold !== 'params';
-        if (badge.hidden) continue;
+    for (const badge of document.querySelectorAll('#left-nav-panel .xhs-fold-state')) {
+        const mine = badge.closest('.xhs-fold')?.dataset.fold === 'params';
+        badge.hidden = !mine;
+        if (!mine) continue;
         badge.innerHTML = locked
             ? '<i class="fa-solid fa-lock"></i>已锁定'
             : '<i class="fa-solid fa-lock-open"></i>未锁定';
+        badge.title = locked ? '已锁定：屏蔽滚轮与触摸。点一下解锁' : '锁定滑动条：屏蔽滚轮与触摸，防误触';
         badge.classList.toggle('is-on', locked);
         badge.classList.toggle('is-off', !locked);
     }
@@ -1767,50 +1826,167 @@ function toggleSliderLock() {
     syncSliderLock();
 }
 
-/** 在「对话补全预设」面板里建我们自己的折叠头（ST-Folio 装了就让它来，避免双份） */
+/** 锁定后拦掉滚轮 / 触摸 / 笔，鼠标仍然能拖（ST-Folio 的原做法） */
+function installSliderGuards() {
+    if (globalThis.__xhsSliderGuards) return;
+    globalThis.__xhsSliderGuards = true;
+    const block = event => {
+        if (!foldState().sliderLock) return;
+        if (event.type === 'pointerdown' && event.pointerType === 'mouse') return;
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const slider = target.closest('input[type="range"]');
+        if (!slider || !slider.closest('#left-nav-panel')) return;
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+    };
+    for (const type of ['wheel', 'touchstart', 'touchmove', 'pointerdown']) {
+        document.addEventListener(type, block, { capture: true, passive: false });
+    }
+}
+
+/** 防抖的 DOM 监听（预设名、条目数要跟着原生变化） */
+function observeElement(target, callback) {
+    if (!target || typeof MutationObserver !== 'function') return;
+    let pending = 0;
+    const schedule = () => {
+        if (pending) return;
+        pending = requestAnimationFrame(() => {
+            pending = 0;
+            try {
+                callback();
+            } catch { /* ignore */ }
+        });
+    };
+    new MutationObserver(schedule).observe(target, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'],
+    });
+}
+
+/** 当前选中的预设名（有好几个 <select>，取可见的那个） */
+function activePresetName() {
+    let fallback = '';
+    for (const id of PRESET_SELECTS) {
+        const select = document.getElementById(id);
+        if (!select) continue;
+        const text = String(select.selectedOptions?.[0]?.textContent || '').trim();
+        if (!text) continue;
+        if (select.getClientRects().length > 0) return text;
+        if (!fallback) fallback = text;
+    }
+    return fallback;
+}
+
+/** 顶部那行「单击滑块以手动输入值」「?」原生是绝对定位的，滚起来会飘在内容上面 —— 收进普通流 */
+function setupPanelTopbar() {
+    const panel = document.getElementById('left-nav-panel');
+    if (!panel) return;
+    const tips = document.getElementById('clickSlidersTips');
+    const help = panel.querySelector(':scope > a.topRightInset');
+    if (!tips && !help) return;
+    let bar = document.getElementById('xhs-panel-topbar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'xhs-panel-topbar';
+        const flow = panel.querySelector('.scrollableInner');
+        if (flow) flow.insertBefore(bar, flow.firstChild);
+        else panel.insertBefore(bar, tips || help);
+    }
+    if (tips && tips.parentElement !== bar) bar.appendChild(tips);
+    if (help && help.parentElement !== bar) bar.appendChild(help);
+}
+
+/** 建四个折叠头（可重复调用，已经建好的跳过） */
 function buildAiFolds() {
     const panel = document.getElementById('left-nav-panel');
-    if (!panel || !panel.classList.contains('openDrawer')) return;
+    if (!panel) return;
+    // 装了真 ST-Folio 就让给它，别出现两套
     if (panel.querySelector('.stf-fold-header')) return;
-    const state = foldState();
-    for (const key of FOLD_KEYS) {
-        if (panel.querySelector(`.xhs-fold[data-fold="${key}"]`)) continue;
-        const target = FOLD_TARGETS[key].map(id => document.getElementById(id)).find(Boolean);
-        if (!target) continue;
-        const wrap = document.createElement('div');
-        wrap.className = 'xhs-fold';
-        wrap.dataset.fold = key;
-        wrap.innerHTML = `
-            <button class="xhs-fold-head" type="button">
-                <span class="xhs-fold-mark" aria-hidden="true">
-                    <svg viewBox="0 0 16 16"><path d="M4 1.2 6.8 4 4 6.8 1.2 4z M12 1.2 14.8 4 12 6.8 9.2 4z M4 9.2 6.8 12 4 14.8 1.2 12z M12 9.2 14.8 12 12 14.8 9.2 12z"/></svg>
-                </span>
-                <span class="xhs-fold-title">${FOLD_TITLES[key]}</span>
-                <span class="xhs-fold-state" hidden></span>
-                <i class="xhs-fold-caret" aria-hidden="true"></i>
-            </button>`;
-        const head = wrap.querySelector('.xhs-fold-head');
-        head.addEventListener('click', () => {
-            applyFold(key, !wrap.classList.contains('is-collapsed'));
+
+    const presetBlock = document.getElementById('respective-presets-block');
+    if (presetBlock && !foldWrap('preset')) {
+        const wrap = createFoldHead('preset');
+        presetBlock.parentElement.insertBefore(wrap, presetBlock);
+        const value = wrap.querySelector('.xhs-fold-value');
+        const refresh = () => {
+            const name = activePresetName();
+            if (value.textContent !== name) value.textContent = name;
+            value.title = name;
+        };
+        refresh();
+        presetBlock.addEventListener('change', refresh, true);
+        observeElement(presetBlock, refresh);
+    }
+
+    const paramsAnchor = document.getElementById('common-gen-settings-block')
+        || document.getElementById('respective-ranges-and-temps');
+    if (paramsAnchor && !foldWrap('params')) {
+        const wrap = createFoldHead('params');
+        paramsAnchor.parentElement.insertBefore(wrap, paramsAnchor);
+        const badge = wrap.querySelector('.xhs-fold-state');
+        badge.hidden = false;
+        badge.addEventListener('click', event => {
+            event.stopPropagation();
+            toggleSliderLock();
         });
-        if (key === 'params') {
-            const badge = wrap.querySelector('.xhs-fold-state');
-            badge.hidden = false;
-            badge.addEventListener('click', event => {
-                event.stopPropagation();
-                toggleSliderLock();
-            });
-        }
-        target.parentElement.insertBefore(wrap, target);
-        // 第一次进来：默认只展开「预设」，其余收起；都收着的话至少留一个展开，别让面板空着
-        const collapsed = state[key] === undefined ? key !== 'preset' : Boolean(state[key]);
-        wrap.classList.toggle('is-collapsed', collapsed);
-        for (const id of FOLD_TARGETS[key]) {
-            document.getElementById(id)?.classList.toggle('xhs-folded', collapsed);
+    }
+
+    const advanced = document.getElementById('advanced-ai-config-block');
+    if (advanced && !foldWrap('advanced')) {
+        advanced.parentElement.insertBefore(createFoldHead('advanced'), advanced);
+    }
+
+    const promptManager = document.getElementById('completion_prompt_manager');
+    if (promptManager && !foldWrap('entries')) {
+        const wrap = createFoldHead('entries');
+        promptManager.parentElement.insertBefore(wrap, promptManager);
+        const value = wrap.querySelector('.xhs-fold-value');
+        const refresh = () => {
+            const count = promptManager.querySelectorAll(
+                '#completion_prompt_manager_list > li.completion_prompt_manager_prompt',
+            ).length;
+            value.textContent = count ? `${count} 条` : '';
+            value.title = `${count} 个提示词条目`;
+        };
+        refresh();
+        observeElement(promptManager, refresh);
+    }
+
+    // 第一次进来：只展开「预设」，其余收起；全都收着时把「预设」打开，别让面板空着
+    const state = foldState();
+    let changed = false;
+    for (const key of FOLD_KEYS) {
+        if (state[key] === undefined) {
+            state[key] = key !== 'preset';
+            changed = true;
         }
     }
-    if (FOLD_KEYS.every(key => foldState()[key])) applyFold('preset', false);
+    if (FOLD_KEYS.every(key => state[key] === true)) {
+        state.preset = false;
+        changed = true;
+    }
+    if (changed) saveSettings();
+
+    for (const key of FOLD_KEYS) applyFold(key);
     syncSliderLock();
+    setupPanelTopbar();
+}
+
+/** 启动：装监听 + 因为面板 DOM 可能晚到，重试几次 */
+function bootAiFolds() {
+    installSliderGuards();
+    let attempts = 0;
+    const tick = () => {
+        attempts += 1;
+        try {
+            buildAiFolds();
+        } catch (error) {
+            console.warn('[XHS] 预设面板初始化失败', error);
+        }
+        if (attempts >= 20) return;
+        if (!document.getElementById('respective-presets-block')) setTimeout(tick, 500);
+    };
+    tick();
 }
 
 // ---------------------------------------------------------------- 外观（字号 / 字体）
@@ -2525,6 +2701,7 @@ function boot() {
     syncTextColor();
     buildApp();
     observeChat();
+    bootAiFolds();
     document.removeEventListener('click', onMessageToolClick);
     document.addEventListener('click', onMessageToolClick);
     document.addEventListener('pointerdown', () => {
@@ -2562,6 +2739,10 @@ function boot() {
     });
     if (c.eventTypes?.MESSAGE_SWIPED) {
         c.eventSource.on(c.eventTypes.MESSAGE_SWIPED, () => setTimeout(refreshSwipeLabels, 60));
+    }
+    // 设置加载完 / 切换预设后，折叠头和预设名可能被原生重建，重挂一次（ST-Folio 也是这么干的）
+    for (const type of ['SETTINGS_LOADED', 'PRESET_CHANGED']) {
+        if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => setTimeout(buildAiFolds, 60));
     }
     window.matchMedia(MOBILE_MQ).addEventListener('change', () => updateMode());
 }

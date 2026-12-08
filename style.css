@@ -1994,8 +1994,21 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
     }
 
     body.xhs .drawer-content .xhs-fold-title {
+        flex: 0 0 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 右侧的值：当前预设名 / 条目数，浅灰不抢戏 */
+    body.xhs .drawer-content .xhs-fold-value {
         flex: 1 1 auto;
         min-width: 0;
+        text-align: right;
+        font-size: 12px;
+        font-weight: 400;
+        color: #9a9a9a;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -2064,10 +2077,41 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         content: "\f077";
     }
 
-    /* 滑块锁：锁上后手机端不响应拖动，避免误触 */
+    /* 滑块锁：锁上后手机端（滚轮/触摸/笔）不响应，鼠标还能拖，避免误触 */
     body.xhs.xhs-slider-lock .drawer-content input[type="range"] {
-        pointer-events: none;
         opacity: .55;
+    }
+
+    /* 「单击滑块以手动输入值」+「?」：原生是绝对定位的，滚起来会飘在内容上，收进这一行 */
+    #xhs-panel-topbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 2px 2px 8px;
+    }
+
+    #xhs-panel-topbar #clickSlidersTips,
+    #xhs-panel-topbar .stf-topbar-tips {
+        position: static !important;
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+        text-align: left;
+        font-size: 12px;
+        color: #9a9a9a;
+    }
+
+    #xhs-panel-topbar a.topRightInset,
+    #xhs-panel-topbar .stf-topbar-help {
+        position: static !important;
+        flex: 0 0 auto;
+        margin: 0 !important;
+        right: auto !important;
+        top: auto !important;
+        color: #c2c2c2;
     }
 
     /* 面板里所有立体效果一律去掉：不要投影、不要模糊、不要渐变 */
