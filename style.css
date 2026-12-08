@@ -2115,6 +2115,23 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         -webkit-backdrop-filter: none !important;
     }
 
+    /* 扩展程序面板：每个扩展一行的外框（ST 在 .extensions_info .extension_block 上画了 1px 描边）。
+       外框去掉，文字别用纯黑，改成深灰 */
+    body.xhs .extensions_info .extension_block {
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    body.xhs .extensions_info .extension_block,
+    body.xhs .extensions_info .extension_name {
+        color: #4a4a4a !important;
+    }
+
+    body.xhs .extensions_info :is(.extension_version, .extension_author) {
+        color: #9a9a9a !important;
+        opacity: 1 !important;
+    }
+
     /* 背景面板的缩略图是靠 background-image 画的，必须放行，否则整块背景图变成空白 */
     body.xhs .drawer-content *:not(#bg_menu_content, #bg_menu_content *) {
         background-image: none !important;
