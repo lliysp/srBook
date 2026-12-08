@@ -109,7 +109,6 @@ const DEFAULT_LOOK = { size: 13, accent: '#ff2442', font: 'default', fontUrl: ''
 const ACCENTS = ['#ff2442', '#f0386b', '#ff7a1a', '#2f6bff', '#12a15c', '#1f1f1f'];
 const FONT_CHOICES = [
     { id: 'default', label: '默认' },
-    { id: 'global', label: '跟随全局' },
     { id: 'song', label: '宋体' },
     { id: 'custom', label: '自定义' },
 ];
@@ -155,7 +154,7 @@ function settings() {
     const size = Number(s.look.size);
     s.look.size = Number.isFinite(size) ? Math.max(13, Math.min(20, Math.round(size))) : DEFAULT_LOOK.size;
     if (!ACCENTS.includes(s.look.accent)) s.look.accent = DEFAULT_LOOK.accent;
-    if (!['default', 'song', 'global', 'custom'].includes(s.look.font)) s.look.font = 'default';
+    if (!['default', 'song', 'custom'].includes(s.look.font)) s.look.font = 'default';
     s.look.fontUrl = typeof s.look.fontUrl === 'string' ? s.look.fontUrl : '';
     s.look.fontName = typeof s.look.fontName === 'string' ? s.look.fontName : '';
     if (s.look.font === 'custom' && !s.look.fontUrl) s.look.font = 'default';
@@ -187,9 +186,6 @@ function applyLook() {
     let family = '';
     if (look.font === 'song') {
         family = FONT_SONG;
-    } else if (look.font === 'global') {
-        // 跟随酒馆「用户设置」里的全局字体（--mainFontFamily 由 ST 写在 :root 上）
-        family = 'var(--mainFontFamily, system-ui, sans-serif)';
     } else if (look.font === 'custom' && look.fontUrl) {
         const name = look.fontName || 'XHSUserFont';
         ensureFontFace(look.fontUrl, name);
@@ -226,7 +222,7 @@ function setLook(patch) {
     if (typeof patch.accent === 'string' && ACCENTS.includes(patch.accent)) {
         look.accent = patch.accent;
     }
-    if (['default', 'global', 'song', 'custom'].includes(patch.font)) {
+    if (['default', 'song', 'custom'].includes(patch.font)) {
         look.font = patch.font;
     }
     if (typeof patch.fontUrl === 'string') look.fontUrl = patch.fontUrl;
