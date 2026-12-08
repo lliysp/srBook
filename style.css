@@ -2701,6 +2701,30 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         box-shadow: none !important;
         color: inherit !important;
     }
+
+    /* 确认框里的「删除」这种危险按钮：不要深红实心，只留红字 */
+    body.xhs #dialogue_popup .popup-button-ok,
+    body.xhs #dialogue_popup .popup-button-cancel,
+    body.xhs #dialogue_popup .danger,
+    body.xhs dialog.popup .popup-button-ok,
+    body.xhs dialog.popup .popup-button-cancel,
+    body.xhs dialog.popup .danger {
+        background: none !important;
+        background-color: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    body.xhs #dialogue_popup .danger,
+    body.xhs dialog.popup .danger {
+        color: var(--xhs-red) !important;
+    }
+
+    /* 原生勾选框（聊天、弹窗里的）：默认那个深色勾太重，统一调浅 */
+    body.xhs input[type="checkbox"],
+    body.xhs input[type="radio"] {
+        accent-color: #bdbdbd;
+    }
 }
 
 /* ---------- toastr：原生是黑底提示条，改成白底灰阶 ---------- */
@@ -3542,6 +3566,21 @@ body.xhs.xhs-chat #chat .mes .mes_reasoning_actions .mes_button:active {
     background: #f2f2f2;
 }
 
+/* 系统提示（别的插件插进来的那种绿色小卡片）：统一成浅灰底 + 稍深灰字 */
+body.xhs.xhs-chat #chat .mes[is_system="true"] .mes_text,
+body.xhs.xhs-chat #chat .mes[is_system="true"] .mes_text > div,
+body.xhs.xhs-chat #chat .mes[is_system="true"] .mes_text > p {
+    background: #f5f5f5 !important;
+    background-color: #f5f5f5 !important;
+    color: #6f6f6f !important;
+    border-radius: 10px;
+}
+
+body.xhs.xhs-chat #chat .mes[is_system="true"] .mes_text strong,
+body.xhs.xhs-chat #chat .mes[is_system="true"] .mes_text b {
+    color: #555 !important;
+}
+
 body.xhs.xhs-chat #chat .mes .xhs-msg-foot {
     display: flex;
     align-items: center;
@@ -3593,6 +3632,15 @@ body.xhs.xhs-chat #chat .mes .xhs-msg-edited:active {
 body.xhs.xhs-chat #chat .mes .xhs-msg-id {
     font-size: 11px;
     color: #c2c2c2;
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-id:active {
+    color: var(--xhs-red);
 }
 
 body.xhs.xhs-chat #chat .mes .xhs-msg-reply,

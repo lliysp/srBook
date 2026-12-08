@@ -109,6 +109,7 @@ const DEFAULT_LOOK = { size: 13, accent: '#ff2442', font: 'default', fontUrl: ''
 const ACCENTS = ['#ff2442', '#f0386b', '#ff7a1a', '#2f6bff', '#12a15c', '#1f1f1f'];
 const FONT_CHOICES = [
     { id: 'default', label: '默认' },
+    { id: 'global', label: '跟随全局' },
     { id: 'song', label: '宋体' },
     { id: 'custom', label: '自定义' },
 ];
@@ -154,7 +155,7 @@ function settings() {
     const size = Number(s.look.size);
     s.look.size = Number.isFinite(size) ? Math.max(13, Math.min(20, Math.round(size))) : DEFAULT_LOOK.size;
     if (!ACCENTS.includes(s.look.accent)) s.look.accent = DEFAULT_LOOK.accent;
-    if (!['default', 'song', 'custom'].includes(s.look.font)) s.look.font = 'default';
+    if (!['default', 'song', 'global', 'custom'].includes(s.look.font)) s.look.font = 'default';
     s.look.fontUrl = typeof s.look.fontUrl === 'string' ? s.look.fontUrl : '';
     s.look.fontName = typeof s.look.fontName === 'string' ? s.look.fontName : '';
     if (s.look.font === 'custom' && !s.look.fontUrl) s.look.font = 'default';
@@ -184,6 +185,9 @@ function applyLook() {
 
     if (look.font === 'song') {
         body.style.setProperty('--xhs-font', FONT_SONG);
+    } else if (look.font === 'global') {
+        // 跟随酒馆「用户设置」里的全局字体（--mainFontFamily 由 ST 写在 :root 上）
+        body.style.setProperty('--xhs-font', 'var(--mainFontFamily, system-ui, sans-serif)');
     } else if (look.font === 'custom' && look.fontUrl) {
         const family = look.fontName || 'XHSUserFont';
         ensureFontFace(look.fontUrl, family);
@@ -2411,10 +2415,7 @@ function decorateMessages() {
             foot.innerHTML = `<span class="xhs-msg-meta">
                     <button class="xhs-msg-edited" data-xhs="edit" title="编辑这条消息">编辑于</button>
                     ${time ? `<span class="xhs-msg-time">${escapeHtml(time)}</span>` : ''}
-                    <span class="xhs-msg-id">#${escapeHtml(mesid)}</span>
-                </span>
-                <span class="xhs-msg-tools">
-                    <button class="xhs-msg-swipe" data-xhs="swipe" title="切换版本">${current}/${swipes} &#8250;</button>
+                    <button class="xhs-msg-id" data-xhs="floor-id" title="点击楼层号（档案馆改字等插件挂在这里）">#${escapeHtml(mesid)}</button>
                 </span>`;
         } else {
             foot.innerHTML = `<span class="xhs-msg-meta">
@@ -2590,6 +2591,14 @@ function onMessageToolClick(event) {
     }
     if (action === 'edit') {
         mes.querySelector('.mes_edit')?.click();
+        return;
+    }
+    if (action === 'floor-id') {
+        // 我们的「#n」替代了原生楼层号；档案馆「改字」这类插件挂在 .mesIDDisplay 上，
+        // 点我们这里就转发过去（原生元素被我们藏起来了，但程序化 click 仍然有效）
+        const native = mes.querySelector('.mesIDDisplay');
+        if (native) native.click();
+        else toastr?.info?.('先在「用户设置 → 显示消息 ID」里打开楼层号');
         return;
     }
     if (action === 'swipe') {
