@@ -2806,6 +2806,21 @@ function boot() {
     buildApp();
     observeChat();
     bootAiFolds();
+    // 酒馆原生：点「已经选中的角色」会打开角色编辑面板（selectCharacterById 的 else 分支）。
+    // 手机上更容易被理解成「怎么又进编辑了」，这里改成关掉面板回到对话。
+    document.addEventListener('click', event => {
+        const row = event.target instanceof Element
+            ? event.target.closest('#rm_print_characters_block .character_select')
+            : null;
+        if (!row) return;
+        const context = ctx();
+        if (context.groupId) return;
+        const id = Number(row.getAttribute('data-chid'));
+        if (!Number.isFinite(id) || Number(context.characterId) !== id) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeOpenDrawer();
+    }, true);
     decorateLoader();
     document.removeEventListener('click', onMessageToolClick);
     document.addEventListener('click', onMessageToolClick);
