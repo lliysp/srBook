@@ -3117,6 +3117,22 @@ body.xhs #chat .mes_text * {
     font-family: var(--xhs-font) !important;
 }
 
+/* ……但图标字体必须放行：消息里的 Font Awesome 图标（代码块「复制」等）
+   被上面那条 * 规则一起改了字族，才会变成豆腐块/红方块 */
+body.xhs #chat .mes_text :is(.fa-solid, .fa-regular, .fa-light, .fa-thin, .fa-brands, .fa) {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 900 !important;
+}
+
+body.xhs #chat .mes_text .fa-regular {
+    font-weight: 400 !important;
+}
+
+body.xhs #chat .mes_text .fa-brands {
+    font-family: "Font Awesome 6 Brands" !important;
+    font-weight: 400 !important;
+}
+
 /* 聊天区要有自己的白底，否则会透出主题背景 */
 body.xhs.xhs-chat #chat {
     background: #fff !important;
@@ -4108,26 +4124,22 @@ body.xhs #chat .mes_text pre code {
 }
 
 /* 复制按钮：不要那个丑方块，改成角落里的一个小字「复制」 */
+/* 复制按钮：用一张 base64 的 SVG 当「蒙版图标」，颜色跟着 --xhs-code-copy 走。
+   （Font Awesome 在消息正文里被字体规则影响，渲染成豆腐块，所以不用它了） */
 body.xhs #chat .mes_text pre .code-copy {
     position: absolute;
     top: 4px;
     right: 4px;
-    width: auto !important;
-    height: auto !important;
+    width: 18px !important;
+    height: 18px !important;
     margin: 0 !important;
-    padding: 2px 6px !important;
-    background: transparent !important;
+    padding: 0 !important;
     border: 0 !important;
-    border-radius: 6px;
-    color: var(--xhs-code-copy, #9a9a9a) !important;
-    font-size: 11px !important;
-    font-family: inherit !important;
-    letter-spacing: .5px;
-    line-height: 1;
+    font-size: 0 !important;
     opacity: .5 !important;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background-color: var(--xhs-code-copy, #9a9a9a) !important;
+    -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iIzAwMCIgZD0iTTkgM2g5YTMgMyAwIDAgMSAzIDN2OWgtMlY2YTEgMSAwIDAgMC0xLTFIOVYzek02IDZoOWEzIDMgMCAwIDEgMyAzdjlhMyAzIDAgMCAxLTMgM0g2YTMgMyAwIDAgMS0zLTNWOWEzIDMgMCAwIDEgMy0zem0wIDJhMSAxIDAgMCAwLTEgMXY5YTEgMSAwIDAgMCAxIDFoOWExIDEgMCAwIDAgMS0xVjlhMSAxIDAgMCAwLTEtMUg2eiIvPjwvc3ZnPg==") center / 14px 14px no-repeat;
+    mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCI+PHBhdGggZmlsbD0iIzAwMCIgZD0iTTkgM2g5YTMgMyAwIDAgMSAzIDN2OWgtMlY2YTEgMSAwIDAgMC0xLTFIOVYzek02IDZoOWEzIDMgMCAwIDEgMyAzdjlhMyAzIDAgMCAxLTMgM0g2YTMgMyAwIDAgMS0zLTNWOWEzIDMgMCAwIDEgMy0zem0wIDJhMSAxIDAgMCAwLTEgMXY5YTEgMSAwIDAgMCAxIDFoOWExIDEgMCAwIDAgMS0xVjlhMSAxIDAgMCAwLTEtMUg2eiIvPjwvc3ZnPg==") center / 14px 14px no-repeat;
 }
 
 body.xhs #chat .mes_text pre .code-copy::before,
@@ -4137,7 +4149,7 @@ body.xhs #chat .mes_text pre .code-copy::after {
 }
 
 body.xhs #chat .mes_text pre .code-copy:active {
-    color: var(--xhs-red) !important;
+    background-color: var(--xhs-red) !important;
     opacity: 1 !important;
 }
 
@@ -4244,6 +4256,12 @@ body.xhs #xhs-app button {
 
     body.xhs-splashing > #xhs-splash {
         visibility: visible !important;
+    }
+
+    /* 酒馆的加载齿轮是个 popup，会浮在白幕上面，启动页期间一起收掉 */
+    body.xhs-splashing .popup,
+    html.xhs-booting .popup {
+        visibility: hidden !important;
     }
 
     /* 启动页的「早期版本」：扩展样式一加载就生效，靠 html::before + base64 SVG 画，

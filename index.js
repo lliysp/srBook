@@ -2648,13 +2648,8 @@ function mountButtonBar(mes, foot) {
     if (bar.parentElement !== tools) tools.appendChild(bar);
 }
 
-/** 代码块右上角的复制按钮：酒馆给的是个 Font Awesome 图标，主题里换成「复制」两个字 */
-function relabelCodeCopyButtons() {
-    document.querySelectorAll('#chat .mes_text pre .code-copy:not([data-xhs-copy])').forEach(node => {
-        node.dataset.xhsCopy = '1';
-        node.textContent = '复制';
-    });
-}
+/** 代码块复制按钮保持酒馆原生的 Font Awesome 图标，这里不再改文字 */
+function relabelCodeCopyButtons() {}
 
 /** 所有楼层补一遍（插件可能晚一步才注入按钮） */
 function syncButtonBars() {
