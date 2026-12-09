@@ -2391,6 +2391,16 @@ function decorateMessages() {
         if (!block) continue;
         mes.dataset.xhsHead = '1';
 
+        // 档案馆的「改字」挂在原生 .mesIDDisplay 上；它默认不显示（要在设置里开「显示消息 ID」），
+        // 这里补一个隐藏的原生节点，我们自己的「#n」点一下就能转发过去
+        if (!block.querySelector('.mesIDDisplay')) {
+            const idNode = document.createElement('span');
+            idNode.className = 'mesIDDisplay';
+            idNode.textContent = `#${mesid}`;
+            idNode.style.display = 'none';
+            block.appendChild(idNode);
+        }
+
         const name = mes.getAttribute('ch_name') || '';
         if (!name) continue;
 
