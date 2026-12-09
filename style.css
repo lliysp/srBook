@@ -626,7 +626,22 @@ body.xhs #extensionsMenuButton::before {
     content: "\f067" !important;
 }
 
-/* 纸飞机 → 文字「发送」 */
+/* 输入栏右侧那些酒馆原生小按钮（停止/继续/角色扮演/STscript）：
+   平时是隐藏的，一旦出现必须看得清 —— 之前 opacity 0.7 + 深灰，几乎看不见 */
+body.xhs #rightSendForm > :not(#send_but) {
+    opacity: 1 !important;
+    min-width: 28px;
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #8a8a8a !important;
+}
+
+body.xhs #rightSendForm > :not(#send_but):active {
+    color: var(--xhs-red) !important;
+}
 body.xhs #send_but {
     font-family: inherit !important;
     width: auto !important;
@@ -3864,8 +3879,9 @@ body.xhs.xhs-chat #chat .mes .xhs-native-bar > :is(div, span, button) {
     padding: 0;
     font-size: 15px;
     line-height: 1;
-    color: #c9c9c9;
+    color: #9a9a9a;
     cursor: pointer;
+    opacity: 1 !important;
 }
 
 body.xhs.xhs-chat #chat .mes .xhs-native-bar > :is(div, span, button):active {
