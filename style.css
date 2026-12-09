@@ -2346,15 +2346,22 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         align-items: center;
         gap: 4px;
         font-size: .86em;
-        padding: 6px 2px !important;
+        /* 左边留 20px 给绝对定位的拖动把手，否则「☰」会压在文字上 */
+        padding: 6px 2px 6px 20px !important;
     }
 
     /* 手机端排序只能抓这个手柄（PromptManager 里 handle: isMobile() ? '.drag-handle' : null），
        所以必须显示出来，只是做成浅灰小字，不抢眼 */
     body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt > .drag-handle {
-        display: inline-flex !important;
+        display: flex !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        height: 100%;
         align-items: center;
-        padding-right: 2px;
+        justify-content: center;
+        width: 18px;
+        padding: 0;
         color: #c2c2c2;
         font-size: 13px;
         line-height: 1;
