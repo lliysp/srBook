@@ -626,10 +626,9 @@ body.xhs #extensionsMenuButton::before {
     content: "\f067" !important;
 }
 
-/* 输入栏右侧只留「发送」和生成时的「停止」。
-   其余（STscript 播放/暂停/停止、继续生成、角色扮演、以及插件塞进来的入口如「提示词拆分」）
-   在这里全部隐藏，保持只有输入框 + 发送的干净样子 */
-body.xhs #rightSendForm > :not(#send_but):not(#mes_stop) {
+/* 输入栏右侧：只隐藏酒馆自带的那几个（脚本播放/暂停/停止、继续生成、角色扮演）。
+   用 id 点名，不要用 :not() 一刀切 —— 否则 QR 小火箭这类插件按钮会被一起干掉 */
+body.xhs #rightSendForm > :is(#stscript_continue, #stscript_pause, #stscript_stop, #mes_continue, #mes_impersonate) {
     display: none !important;
 }
 
@@ -3864,6 +3863,13 @@ body.xhs.xhs-chat #chat .mes .xhs-native-bar {
 }
 
 body.xhs.xhs-chat #chat .mes .xhs-native-bar .xhs-bar-hide {
+    display: none !important;
+}
+
+/* 底栏只留「档案馆书签」这一个插件按钮。
+   酒馆自带的额外按钮区（.extraMesButtons，会塞进提示词拆分之类的入口）在这里整块收掉，
+   需要的话从「回复 → 菜单」里用 */
+body.xhs.xhs-chat #chat .mes .xhs-native-bar > :not(.mes-bookmark-btn) {
     display: none !important;
 }
 
