@@ -99,11 +99,23 @@ function liftoffSplash() {
 
 /* 这段 CSS 会写进「用户设置 → 自定义 CSS」。它由酒馆在加载设置时就应用（比扩展更早），
  * 所以原生界面刚被酒馆 loader 揭开的那一瞬间就已经被白幕盖住，中间不会露出原版顶栏。 */
-const EARLY_SPLASH_MARK = '/* srBook-early-splash-v4 */';
+const EARLY_SPLASH_MARK = '/* srBook-early-splash-v5 */';
+// base64 的 SVG：白底 + 小红书 + 标语（inline SVG 的 url 编码在某些内核里不渲染，base64 稳）
+const EARLY_SPLASH_SVG_B64 = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTAiIGhlaWdodD0iODQ0Ij48cmVjdCB3aWR0aD0iMzkwIiBoZWlnaHQ9Ijg0NCIgZmlsbD0iI2ZmZmZmZiIvPjx0ZXh0IHg9IjE5NSIgeT0iNDA0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iUGluZ0ZhbmcgU0MsTWljcm9zb2Z0IFlhSGVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iNDYiIGZvbnQtd2VpZ2h0PSI5MDAiIGZpbGw9IiNmZjI0NDIiPuWwj+e6ouS5pjwvdGV4dD48dGV4dCB4PSIxOTUiIHk9IjQ0NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9IlBpbmdGYW5nIFNDLE1pY3Jvc29mdCBZYUhlaSxzYW5zLXNlcmlmIiBmb250LXNpemU9IjEzIiBmaWxsPSIjOGE4YThhIj7kvaDnmoTnlJ/mtLvlhbTotqPnpL7ljLo8L3RleHQ+PC9zdmc+';
 const EARLY_SPLASH_CSS = `${EARLY_SPLASH_MARK}
 @media (max-width: 768px) {
     html:not(.xhs-ready) body { background: #fff !important; }
     html:not(.xhs-ready) body > :not(#xhs-splash) { visibility: hidden !important; }
+    html:not(.xhs-ready)::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: 2147483647;
+        background: #fff url("data:image/svg+xml;base64,${EARLY_SPLASH_SVG_B64}") center / contain no-repeat;
+    }
 }`;
 
 /** 一次性写进自定义 CSS（带标记，重复 boot 不会叠加）。下次刷新就从最早那一帧开始盖。 */
