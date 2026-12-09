@@ -2586,7 +2586,11 @@ function decorateMessages() {
                     <button class="xhs-msg-id" data-xhs="floor-id" title="点击楼层号（档案馆改字等插件挂在这里）">#${escapeHtml(mesid)}</button>
                 </span>
                 <span class="xhs-msg-tools">
-                    <button class="xhs-msg-swipe" data-xhs="swipe" title="切换版本">${current}/${swipes} &#8250;</button>
+                    <span class="xhs-msg-swipes">
+                        <button class="xhs-msg-swipe-arrow" data-xhs="swipe-prev" title="上一个开场白"${current <= 1 ? ' disabled' : ''}>&#8249;</button>
+                        <span class="xhs-msg-swipe-count">${current}/${swipes}</span>
+                        <button class="xhs-msg-swipe-arrow" data-xhs="swipe-next" title="下一个开场白"${current >= swipes ? ' disabled' : ''}>&#8250;</button>
+                    </span>
                 </span>`;
         } else {
             foot.innerHTML = `<span class="xhs-msg-meta">
@@ -2639,16 +2643,21 @@ function refreshSwipeLabels() {
         const text = `展开${current}条回复`;
         if (label.textContent !== text) label.textContent = text;
     });
-    // 0 楼右下角那个「n/m ›」也跟着更新
-    document.querySelectorAll('#chat .mes .xhs-msg-swipe').forEach(btn => {
-        const mes = btn.closest('.mes');
+    // 0 楼右下角那个「‹ 1/7 ›」也跟着更新（含两端灰掉）
+    document.querySelectorAll('#chat .mes .xhs-msg-swipes').forEach(group => {
+        const mes = group.closest('.mes');
         const mesid = Number(mes?.getAttribute('mesid'));
         if (!Number.isFinite(mesid)) return;
         const data = chat[mesid];
-        const total = (data?.swipes?.length ?? 1);
+        const total = Math.max(1, Number(data?.swipes?.length ?? 1));
         const current = Number(data?.swipe_id ?? mes.getAttribute('swipeid') ?? 0) + 1;
-        const text = `${current}/${total} ›`;
-        if (btn.textContent !== text) btn.textContent = text;
+        const count = group.querySelector('.xhs-msg-swipe-count');
+        const text = `${current}/${total}`;
+        if (count && count.textContent !== text) count.textContent = text;
+        const prev = group.querySelector('[data-xhs="swipe-prev"]');
+        const next = group.querySelector('[data-xhs="swipe-next"]');
+        if (prev) prev.disabled = current <= 1;
+        if (next) next.disabled = current >= total;
     });
 }
 

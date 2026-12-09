@@ -3855,6 +3855,47 @@ body.xhs.xhs-chat #chat .mes .xhs-msg-foot.is-first .xhs-msg-swipe {
     font-size: 11px;
 }
 
+/* 0 楼右下角：‹ 1/7 ›（开场白版本切换） */
+body.xhs.xhs-chat #chat .mes .xhs-msg-swipes {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-swipe-arrow {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #bdbdbd;
+    font-size: 14px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-swipe-arrow:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-swipe-arrow:not(:disabled):active {
+    background: #f0f0f0;
+    color: var(--xhs-red);
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-swipe-count {
+    min-width: 26px;
+    text-align: center;
+    color: #bdbdbd;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
 body.xhs.xhs-chat #chat .mes .xhs-msg-meta,
 body.xhs.xhs-chat #chat .mes .xhs-msg-tools {
     display: inline-flex;
