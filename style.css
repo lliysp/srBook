@@ -2047,24 +2047,33 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         box-shadow: none !important;
     }
 
-    /* 角色设定管理 → 世界书选择弹层（ST-Charta）：书单外面那圈「框套框」
-       原生是 1px 描边 + color-mix 的灰底，压上去就是两层。这里只留米白一层。 */
-    body.xhs .charta-book-list {
-        background: #f7f7f7 !important;
-        border: 0 !important;
-        box-shadow: none !important;
-        border-radius: 10px;
-    }
-
-    body.xhs .charta-book-row {
+    /* 角色「选择世界书」弹层（酒馆原生 #character_world_template）：
+       外层 .range-block + 里层 select 各铺一层灰，叠起来就是「框套框」。
+       只保留 select 这一层，外层透明。 */
+    body.xhs .character_world .range-block,
+    body.xhs .character_world .range-block-range {
         background: transparent !important;
         border: 0 !important;
-        border-radius: 8px;
+        box-shadow: none !important;
     }
 
-    body.xhs .charta-book-row:hover,
-    body.xhs .charta-book-row:active {
-        background: #efefef !important;
+    body.xhs .character_world select {
+        background: #f7f7f7 !important;
+        border: 0 !important;
+        border-radius: 10px !important;
+        box-shadow: none !important;
+    }
+
+    /* 多选列表里被选中的那一行：换成主题的浅红，别用系统的深灰 */
+    body.xhs .character_world select[multiple] option {
+        background: #f7f7f7 !important;
+        color: #333 !important;
+        padding: 7px 9px;
+    }
+
+    body.xhs .character_world select[multiple] option:checked {
+        background: #ffe9ed !important;
+        color: var(--xhs-red) !important;
     }
 
     /* 用户设定管理列表里的头像同样改圆 */
