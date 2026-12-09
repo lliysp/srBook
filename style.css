@@ -3778,15 +3778,19 @@ body.xhs.xhs-chat #chat .mes .xhs-msg-like {
     cursor: pointer;
 }
 
-/* 点头像展开的小浮层：楼层 / Token / 耗时（数据来自原生节点，平时隐藏） */
-body.xhs.xhs-chat #chat .mes .mesAvatarWrapper {
+/* 点时间展开的小浮层：楼层 / Token / 耗时（0 楼和评论都有时间，入口统一） */
+body.xhs.xhs-chat #chat .mes .xhs-msg-foot {
     position: relative;
 }
 
-body.xhs.xhs-chat #chat .mes .xhs-avatar-stats {
+body.xhs.xhs-chat #chat .mes .xhs-stats-trigger {
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-stats {
     position: absolute;
-    top: calc(100% + 4px);
     left: 0;
+    bottom: calc(100% + 8px);
     z-index: 45;
     display: none;
     flex-direction: column;
@@ -3803,17 +3807,17 @@ body.xhs.xhs-chat #chat .mes .xhs-avatar-stats {
     box-shadow: none;
 }
 
-body.xhs.xhs-chat #chat .mes .xhs-avatar-stats.is-open {
+body.xhs.xhs-chat #chat .mes .xhs-msg-stats.is-open {
     display: flex;
 }
 
-body.xhs.xhs-chat #chat .mes .xhs-avatar-stats b {
+body.xhs.xhs-chat #chat .mes .xhs-msg-stats b {
     margin-right: 6px;
     font-weight: 400;
     color: #b0b0b0;
 }
 
-/* 原生的「0.12s / 34t」一直挂在头像下面太吵，改成点头像才看 */
+/* 原生的「0.12s / 34t」一直挂在头像下面太吵，改成点时间才看 */
 body.xhs.xhs-chat #chat .mes .mes_timer,
 body.xhs.xhs-chat #chat .mes .tokenCounterDisplay {
     display: none !important;
