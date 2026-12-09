@@ -133,6 +133,31 @@ function ensureEarlySplashCss() {
     area.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+/* ---------------------------------------------------------------------------
+ * 主题配色变量：酒馆只把 manifest 里声明的 js/css 当扩展的一部分，
+ * theme-srBook.json 是「酒馆主题」，不会跟着扩展一起装。
+ * 所以这里把同一组变量也写进「自定义 CSS」——不导入主题也能调色。
+ * 已存在就不动（保留你自己改过的值）。
+ * ------------------------------------------------------------------------- */
+
+const VARS_MARK = '/* srBook-vars */';
+const VARS_CSS = `${VARS_MARK}
+body.xhs {
+    --xhs-code-inline: #8a807a;
+    --xhs-code-block-bg: #f6f6f6;
+    --xhs-code-text: #3a3a3a;
+    --xhs-code-copy: #9a9a9a;
+}
+/* /srBook-vars */`;
+
+function ensureVarsCss() {
+    const area = document.getElementById('customCSS');
+    if (!area) return;
+    if (String(area.value).includes(VARS_MARK)) return;
+    area.value = `${String(area.value).replace(/\s+$/, '')}\n\n${VARS_CSS}`;
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 mountSplash();
 
 
@@ -3075,6 +3100,7 @@ function boot() {
     // 首屏已经画好：撤掉主题里那张启动页（连续两帧，确保真的上屏了再揭幕）
     requestAnimationFrame(() => requestAnimationFrame(liftoffSplash));
     ensureEarlySplashCss();
+    ensureVarsCss();
     setTimeout(syncPlaceholder, 1500);
     document.addEventListener('focusin', event => {
         if (event.target instanceof Element && event.target.id === 'send_textarea') {
