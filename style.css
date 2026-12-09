@@ -2255,6 +2255,25 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         opacity: 1 !important;
     }
 
+    /* 有更新时酒馆会给名字加 .update_available（原色 limegreen），
+       上面那条统一灰字会把它压掉，这里单独把提示色放回来 */
+    body.xhs .extensions_info .extension_name.update_available {
+        color: var(--xhs-red) !important;
+        font-weight: 600;
+    }
+
+    /* 更新按钮也别太灰，和提示色呼应 */
+    body.xhs .extensions_info .btn_update:not(.displayNone) {
+        color: var(--xhs-red) !important;
+    }
+
+    /* 扩展加载出错时酒馆挂 .warning（原色 --warning），这条规则被面板里的灰字压掉了，补回来 */
+    body.xhs .extensions_info .warning,
+    body.xhs #extensions_details.warning {
+        color: #e08600 !important;
+        font-weight: 600;
+    }
+
     /* 面板里不要渐变（只针对样式表里的）：故意不加 !important，
        这样任何插件用内联 style 画的色块 / 背景图（档案馆色卡、背景面板缩略图）
        都会自动赢过这条，不用一个个加白名单 */
