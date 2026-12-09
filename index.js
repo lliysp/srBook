@@ -1097,17 +1097,33 @@ async function deleteSavedChat(chat) {
             }),
         });
         if (!response.ok) throw new Error(`delete ${response.status}`);
+
+        /* 文件删掉之后还要清掉酒馆这边的「记忆」，否则它会照着记忆把同名文件重新写回来：
+         *   1) characters[chid].chat 还记着这个存档名 → 下次进角色/自动保存就会重建
+         *   2) 当前正打开这条对话 → 不能 reloadCurrentChat（文件没了它会新建），要 clearChat */
+        const isCurrent = String(c.getCurrentChatId?.() || '') === chat.chatId;
+        const character = (c.characters || []).find(item => item.avatar === chat.avatar);
+        if (character && String(character.chat || '') === chat.chatId) {
+            character.chat = '';
+        }
+        try {
+            c.eventSource?.emit?.(c.eventTypes.CHAT_DELETED, chat.chatId);
+        } catch { /* ignore */ }
+
         const store = settings();
         delete store.favorites[chat.key];
         delete store.chatPlaces[chat.key];
         delete store.images[chat.key];
         saveSettings();
+
+        if (isCurrent) {
+            try {
+                await c.clearChat?.({ clearData: true });
+            } catch { /* ignore */ }
+        }
+
         state.loaded = false;
         await refresh(true);
-        // 删的就是当前打开的对话：刷新一下原生状态，别让它指向不存在的文件
-        try {
-            if (String(c.getCurrentChatId?.() || '') === chat.chatId) await c.reloadCurrentChat?.();
-        } catch { /* ignore */ }
         return true;
     } catch (error) {
         console.warn('[XHS] 删除失败', error);
