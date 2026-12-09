@@ -53,12 +53,15 @@ const STYLE_SRC = SCRIPT_SRC ? SCRIPT_SRC.split('?')[0].replace(/index\.js$/, 's
  * ------------------------------------------------------------------------- */
 
 const SPLASH_ID = 'xhs-splash';
+const SPLASH_MIN_MS = 650;   // 启动页最短停留时间，避免一闪而过
+let splashMountedAt = 0;
 
 /* 启动页现在是纯 CSS：给 <html> 加 .xhs-booting，style.css 里的 body::after 就是那张全屏
  * 「小红书 / 你的生活兴趣社区」白幕。不用往 DOM 里插节点，也就不怕酒馆的层级和 transform。 */
 function mountSplash() {
     if (typeof window === 'undefined' || window.self !== window.top) return;
     if (!window.matchMedia(MOBILE_MQ).matches) return;
+    splashMountedAt = Date.now();
     document.documentElement.classList.add('xhs-booting');
 }
 
@@ -66,10 +69,12 @@ function removeSplash() {
     document.documentElement.classList.remove('xhs-booting');
 }
 
-/** 首屏画好之后揭幕：立刻摘掉启动页（它还挡着点击，不能拖到下一帧） */
+/** 首屏画好之后揭幕：保证启动页至少停 650ms，然后立刻摘掉（它还挡着点击） */
 function liftoffSplash() {
     document.documentElement.classList.add('xhs-ready');
-    removeSplash();
+    const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashMountedAt));
+    if (wait > 0) setTimeout(removeSplash, wait);
+    else removeSplash();
 }
 
 mountSplash();
