@@ -598,6 +598,26 @@ body.xhs #extensionsMenuButton {
     text-align: center;
 }
 
+/* 插件往输入栏加的小图标按钮（QR 的小火箭之类）：统一 30px，头像裁成圆 */
+body.xhs #quick-reply-rocket-button {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #6b6b6b;
+    font-size: 19px;
+}
+
+body.xhs #quick-reply-rocket-button img,
+body.xhs #quick-reply-rocket-button .qr-character-avatar {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+}
+
 body.xhs #options_button::before {
     content: "\f118" !important;
 }
@@ -3019,6 +3039,9 @@ body.xhs {
     --xhs-font: inherit;
     /* 让原生控件（多选框高亮、滚动条、日期框）走浅色方案，否则系统深色模式下选中项是黑的 */
     color-scheme: light;
+    /* SillyTavern 全局没定义这个变量，但 QR 这类插件拿它当输入栏按钮高度；
+       不定义的话 height: var(...) 无效 → 按钮塌成 0 高，看起来就是「入口没出来」 */
+    --buttons-bar-height: 30px;
 }
 
 /* 字体只作用于正文，不动界面 */
