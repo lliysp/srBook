@@ -638,6 +638,28 @@ body.xhs #rightSendForm > #mes_stop {
     color: #8a8a8a !important;
     font-size: 15px;
 }
+
+/* 生成中：发送键直接变成红色的停止方块（不再需要旁边那个小停止键） */
+body.xhs.xhs-generating #rightSendForm > #mes_stop {
+    display: none !important;
+}
+
+body.xhs.xhs-generating #send_but {
+    pointer-events: auto !important;
+    background: var(--xhs-red) !important;
+    min-width: 52px !important;
+    min-height: 30px !important;
+    padding: 6px 18px !important;
+}
+
+body.xhs.xhs-generating #send_but::before {
+    content: "" !important;
+    display: block;
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    background: #fff;
+}
 body.xhs #send_but {
     font-family: inherit !important;
     width: auto !important;

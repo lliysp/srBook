@@ -2716,6 +2716,33 @@ function openMessageMenu(mes) {
         });
         menu.appendChild(row);
     }
+
+    // 酒馆 / 插件往「额外消息按钮」区塞的按钮（提示词拆分之类）也收进来，
+    // 这样它们不用占着消息底栏，需要时在菜单里点。同名/已有的动作跳过。
+    const coreLabels = MSG_ACTIONS.map(([label]) => label);
+    const seenLabels = new Set(coreLabels);
+    for (const node of mes.querySelectorAll('.extraMesButtons > *')) {
+        const title = (node.getAttribute('title') || node.getAttribute('aria-label') || '').trim();
+        if (!title || seenLabels.has(title)) continue;
+        // 只跟「原生动作」做前缀比对（翻译 / 翻译消息），插件之间的「提示词」「提示词拆分」都保留
+        const covered = coreLabels.some(label => label && (title.startsWith(label) || label.startsWith(title)));
+        if (covered) continue;
+        seenLabels.add(title);
+        const icon = [...node.classList].find(name => /^fa-[a-z]/.test(name)
+            && !/^fa-(solid|regular|light|thin|sharp|brands|xs|sm|lg|xl|2xl|fw|ul|li|border|spin|pulse)$/.test(name))
+            || 'fa-ellipsis';
+        const row = document.createElement('button');
+        row.className = 'xhs-mm-item';
+        row.innerHTML = `<i class="fa-solid ${escapeHtml(icon)}"></i><span>${escapeHtml(title)}</span>`;
+        row.addEventListener('click', event => {
+            event.stopPropagation();
+            closeMessageMenus();
+            node.click();
+        });
+        menu.appendChild(row);
+        count += 1;
+    }
+
     globalThis.__xhsMenuCount = count;
     if (!count) return;
     mes.appendChild(menu);
@@ -2966,6 +2993,27 @@ function boot() {
     for (const type of ['SETTINGS_LOADED', 'PRESET_CHANGED']) {
         if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => setTimeout(buildAiFolds, 60));
     }
+
+    // 生成中：把「发送」变成停止方块（小红书那种），停止键不再单独占位
+    for (const type of ['GENERATION_STARTED']) {
+        if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => document.body.classList.add('xhs-generating'));
+    }
+    for (const type of ['GENERATION_ENDED', 'GENERATION_STOPPED', 'GENERATION_AFTER_COMMANDS']) {
+        if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => document.body.classList.remove('xhs-generating'));
+    }
+
+    // 生成中点头「发送」= 停止（酒馆此时会把发送按钮置灰，所以用捕获阶段兜住）
+    document.addEventListener('click', event => {
+        if (!document.body.classList.contains('xhs-generating')) return;
+        const target = event.target instanceof Element ? event.target.closest('#send_but') : null;
+        if (!target) return;
+        const stop = document.getElementById('mes_stop');
+        if (!stop) return;
+        event.preventDefault();
+        event.stopPropagation();
+        stop.click();
+    }, true);
+
     window.matchMedia(MOBILE_MQ).addEventListener('change', () => updateMode());
 }
 
