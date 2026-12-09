@@ -654,12 +654,13 @@ body.xhs #rightSendForm > #mes_stop {
     font-size: 15px;
 }
 
-/* 生成中：发送键直接变成红色的停止方块（不再需要旁边那个小停止键） */
-body.xhs.xhs-generating #rightSendForm > #mes_stop {
+/* 生成中：酒馆会把 #mes_stop 的 inline display 设成 flex。
+   用 :has() 直接读这个状态，比监听事件可靠（不依赖 boot 时机和事件名） */
+body.xhs #send_form:has(#mes_stop[style*="display: flex"]) #rightSendForm > #mes_stop {
     display: none !important;
 }
 
-body.xhs.xhs-generating #send_but {
+body.xhs #send_form:has(#mes_stop[style*="display: flex"]) #send_but {
     pointer-events: auto !important;
     background: var(--xhs-red) !important;
     min-width: 52px !important;
@@ -667,7 +668,7 @@ body.xhs.xhs-generating #send_but {
     padding: 6px 18px !important;
 }
 
-body.xhs.xhs-generating #send_but::before {
+body.xhs #send_form:has(#mes_stop[style*="display: flex"]) #send_but::before {
     content: "" !important;
     display: block;
     width: 15px;
@@ -3461,6 +3462,18 @@ body.xhs.xhs-chat #chat .mes .mesAvatarWrapper {
     margin: 0 !important;
 }
 
+/* 头像一律不要阴影 / 发光 / 描边，扁平的圆就够了（聊天、顶栏、抽屉、列表通用） */
+body.xhs .avatar,
+body.xhs .avatar img,
+body.xhs .mesAvatarWrapper,
+body.xhs .mesAvatarWrapper .avatar,
+body.xhs .mesAvatarWrapper .avatar img {
+    box-shadow: none !important;
+    filter: none !important;
+    outline: 0 !important;
+    border: 0 !important;
+}
+
 body.xhs.xhs-chat #chat .mes .avatar img {
     width: 36px !important;
     height: 36px !important;
@@ -4143,4 +4156,27 @@ body.xhs #xhs-app button {
     font-size: 13px;
     letter-spacing: 5px;
     color: #9a9a9a;
+}
+
+/* ---------- 首屏启动页（纯 CSS，扩展脚本一加载就盖） ----------
+   盖住酒馆原生界面在主题就绪前的那几帧：html.xhs-booting 由 index.js 在最早期加上，
+   首屏画完后揭幕。样式放在 body::after 上，不插 DOM，避开层级/transform 的坑。 */
+@media (max-width: 768px) {
+    html.xhs-booting body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='844'%3E%3Crect width='390' height='844' fill='%23fff'/%3E%3Ctext x='195' y='398' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='48' font-weight='900' letter-spacing='2' fill='%23ff2442'%3E%E5%B0%8F%E7%BA%A2%E4%B9%A6%3C/text%3E%3Ctext x='195' y='438' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='13' letter-spacing='3' fill='%238a8a8a'%3E%E4%BD%A0%E7%9A%84%E7%94%9F%E6%B4%BB%E5%85%B4%E8%B6%A3%E7%A4%BE%E5%8C%BA%3C/text%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    html.xhs-booting #preloader,
+    html.xhs-booting #loader,
+    html.xhs-booting #top-settings-holder,
+    html.xhs-booting #sheld,
+    html.xhs-booting #send_form,
+    html.xhs-booting #left-nav-panel,
+    html.xhs-booting #right-nav-panel {
+        visibility: hidden !important;
+    }
 }

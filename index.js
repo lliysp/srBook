@@ -39,6 +39,36 @@ const SCRIPT_SRC = (document.currentScript && document.currentScript.src)
     || '';
 const STYLE_SRC = SCRIPT_SRC ? SCRIPT_SRC.split('?')[0].replace(/index\.js$/, 'style.css') : '';
 
+/* ---------------------------------------------------------------------------
+ * 首屏启动页：脚本一加载就盖一张全屏白幕（小红书 wordmark + 标语），
+ * 遮住酒馆原生界面在主题就绪前的那几帧。首屏画完 → 淡出 → 移除；
+ * 另外给 <html> 加 .xhs-ready，配合主题 custom_css 里的同一张启动页（如果导入了主题）。
+ * 4 秒兜底，boot 出错也不会卡在 logo 上。
+ * ------------------------------------------------------------------------- */
+
+const SPLASH_ID = 'xhs-splash';
+
+/* 启动页现在是纯 CSS：给 <html> 加 .xhs-booting，style.css 里的 body::after 就是那张全屏
+ * 「小红书 / 你的生活兴趣社区」白幕。不用往 DOM 里插节点，也就不怕酒馆的层级和 transform。 */
+function mountSplash() {
+    if (typeof window === 'undefined' || window.self !== window.top) return;
+    if (!window.matchMedia(MOBILE_MQ).matches) return;
+    document.documentElement.classList.add('xhs-booting');
+}
+
+function removeSplash() {
+    document.documentElement.classList.remove('xhs-booting');
+}
+
+/** 首屏画好之后揭幕：立刻摘掉启动页（它还挡着点击，不能拖到下一帧） */
+function liftoffSplash() {
+    document.documentElement.classList.add('xhs-ready');
+    removeSplash();
+}
+
+mountSplash();
+
+
 /** ST 给扩展样式不带版本号，浏览器会缓存旧 CSS；这里强制拉一次新的 */
 function bustStylesheet() {
     if (!STYLE_SRC) return false;
@@ -2965,6 +2995,8 @@ function boot() {
         if (isLookOpen()) renderLook();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     updateMode();
+    // 首屏已经画好：撤掉主题里那张启动页（连续两帧，确保真的上屏了再揭幕）
+    requestAnimationFrame(() => requestAnimationFrame(liftoffSplash));
     setTimeout(syncPlaceholder, 1500);
     document.addEventListener('focusin', event => {
         if (event.target instanceof Element && event.target.id === 'send_textarea') {
@@ -2986,31 +3018,17 @@ function boot() {
         if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => setTimeout(buildAiFolds, 60));
     }
 
-    // 生成中：把「发送」变成停止方块（小红书那种），停止键不再单独占位
-    for (const type of ['GENERATION_STARTED']) {
-        if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => document.body.classList.add('xhs-generating'));
-    }
-    for (const type of ['GENERATION_ENDED', 'GENERATION_STOPPED', 'GENERATION_AFTER_COMMANDS']) {
-        if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => document.body.classList.remove('xhs-generating'));
-    }
-
-    // 生成中点头「发送」= 停止（酒馆此时会把发送按钮置灰，所以用捕获阶段兜住）
-    document.addEventListener('click', event => {
-        if (!document.body.classList.contains('xhs-generating')) return;
-        const target = event.target instanceof Element ? event.target.closest('#send_but') : null;
-        if (!target) return;
-        const stop = document.getElementById('mes_stop');
-        if (!stop) return;
-        event.preventDefault();
-        event.stopPropagation();
-        stop.click();
-    }, true);
+    // 生成中「发送 → 停止方块」纯由 CSS 的 :has(#mes_stop) 判断，这里不再挂事件；
+    // 点击也一样：酒馆自己的发送处理里会检测 #mes_stop 可见并转为停止（script.js 里就有）
 
     window.matchMedia(MOBILE_MQ).addEventListener('change', () => updateMode());
 }
 
 function start() {
     const c = ctx();
+    // 兜底：万一本脚本没跑到 boot（接口挂了 / 报错），4 秒后也要把启动页揭掉，
+    // 不能让人对着 logo 干瞪眼
+    setTimeout(liftoffSplash, 4000);
     if (c.eventTypes?.APP_READY) {
         c.eventSource.on(c.eventTypes.APP_READY, boot);
     }
