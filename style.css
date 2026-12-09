@@ -4067,13 +4067,78 @@ body.xhs #chat .mes_text :where(em, i, cite) {
     color: var(--xhs-em, var(--xhs-text, #222)) !important;
 }
 
-body.xhs #chat .mes_text code {
-    background: #f5f5f5 !important;
+/* 行内代码：不铺底色、不换字体，只用更沉的灰 + 微加粗，和正文区分但不割裂 */
+body.xhs #chat .mes_text code:not(pre code) {
+    color: #8a807a !important;
+    font-size: .9em !important;
+    background: transparent !important;
     border: 0 !important;
-    border-radius: 4px;
-    padding: 1px 5px;
-    color: #444 !important;
-    font-size: .95em;
+    padding: 0 2px !important;
+    font-family: inherit !important;
+    font-weight: 500 !important;
+}
+
+/* 代码块：一块浅灰卡片 + 等宽字体，和行内代码形成明显区分 */
+body.xhs #chat .mes_text pre {
+    position: relative;
+    background: #f6f6f6 !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    margin: 8px 0 !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+body.xhs #chat .mes_text pre::-webkit-scrollbar {
+    display: none;
+}
+
+body.xhs #chat .mes_text pre code {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    color: #3a3a3a !important;
+    font-size: 12px !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+    font-weight: 400 !important;
+    line-height: 1.6;
+    white-space: pre;
+}
+
+/* 复制按钮：不要那个丑方块，改成角落里的一个小字「复制」 */
+body.xhs #chat .mes_text pre .code-copy {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 2px 6px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 6px;
+    color: #9a9a9a !important;
+    font-size: 11px !important;
+    font-family: inherit !important;
+    letter-spacing: .5px;
+    line-height: 1;
+    opacity: .5 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+body.xhs #chat .mes_text pre .code-copy::before,
+body.xhs #chat .mes_text pre .code-copy::after {
+    content: none !important;
+    display: none !important;
+}
+
+body.xhs #chat .mes_text pre .code-copy:active {
+    color: var(--xhs-red) !important;
+    opacity: 1 !important;
 }
 
 body.xhs #chat .mes_text blockquote {

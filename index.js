@@ -2648,11 +2648,20 @@ function mountButtonBar(mes, foot) {
     if (bar.parentElement !== tools) tools.appendChild(bar);
 }
 
+/** 代码块右上角的复制按钮：酒馆给的是个 Font Awesome 图标，主题里换成「复制」两个字 */
+function relabelCodeCopyButtons() {
+    document.querySelectorAll('#chat .mes_text pre .code-copy:not([data-xhs-copy])').forEach(node => {
+        node.dataset.xhsCopy = '1';
+        node.textContent = '复制';
+    });
+}
+
 /** 所有楼层补一遍（插件可能晚一步才注入按钮） */
 function syncButtonBars() {
     document.querySelectorAll('#chat .mes').forEach(mes => {
         mountButtonBar(mes, mes.querySelector('.xhs-msg-foot'));
     });
+    relabelCodeCopyButtons();
 }
 
 // 调试入口（只在 URL 带 xhsdebug 时挂出去，平时不占全局）
