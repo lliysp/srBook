@@ -117,13 +117,19 @@ const EARLY_SPLASH_CSS = `${EARLY_SPLASH_MARK}
     }
 }`;
 
-/** 一次性写进自定义 CSS（带标记，重复 boot 不会叠加）。下次刷新就从最早那一帧开始盖。 */
+/** 维护「自定义 CSS」里的启动页片段：
+ *  - 每次启动都检查一遍，旧版本写进去的会被替换掉（不会越堆越多）
+ *  - 你自己写的其它 CSS 原样保留 */
 function ensureEarlySplashCss() {
     const area = document.getElementById('customCSS');
     if (!area) return;
-    if (String(area.value).includes(EARLY_SPLASH_MARK)) return;
-    // 追加到末尾：新规则要压过以前版本写进去的旧启动页
-    area.value = `${area.value}\n${EARLY_SPLASH_CSS}`;
+    const current = String(area.value);
+    // 旧版本（v1~v6）的整段：从标记行到该段的结尾 `}`
+    const stale = /\/\* srBook-early-splash[\s\S]*?\n\}/g;
+    const cleaned = current.replace(stale, '').replace(/\s+$/, '');
+    const next = cleaned ? `${cleaned}\n\n${EARLY_SPLASH_CSS}` : EARLY_SPLASH_CSS;
+    if (next === current) return;
+    area.value = next;
     area.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
