@@ -549,7 +549,9 @@ body.xhs #send_textarea {
     flex: 0 0 100%;
     width: 100% !important;
     min-height: 40px;
-    max-height: 96px;
+    /* 长段落写作：最多长到屏幕高度的 42%（约 16 行），再长就内部滚动；
+       实际高度由 index.js 的 growTextarea() 量 scrollHeight 控制 */
+    max-height: 42dvh;
     border: 0 !important;
     border-radius: 18px !important;
     background: #fff !important;

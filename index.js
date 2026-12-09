@@ -1523,6 +1523,28 @@ function syncPlaceholder() {
 
 const placeholderWatched = new WeakSet();
 
+/* 输入框自动长高：酒馆给 #send_textarea 写死了 height，光靠 CSS 的 field-sizing 长不起来，
+ * 所以这里自己量 scrollHeight —— 最少 1 行，最多屏幕高度的 42%（约 16 行），再长就内部滚动。 */
+const TEXTAREA_MAX_RATIO = 0.42;
+
+function growTextarea(el) {
+    if (!el) return;
+    const max = Math.round(window.innerHeight * TEXTAREA_MAX_RATIO);
+    el.style.height = 'auto';
+    const next = Math.min(el.scrollHeight, max);
+    el.style.height = `${Math.max(next, 40)}px`;
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+}
+
+function bindTextareaGrow() {
+    const el = document.getElementById('send_textarea');
+    if (!el || el.dataset.xhsGrow === '1') return;
+    el.dataset.xhsGrow = '1';
+    el.addEventListener('input', () => growTextarea(el));
+    window.addEventListener('resize', () => growTextarea(el));
+    growTextarea(el);
+}
+
 /** 一次属性监听（不是轮询）：原生/i18n 改写 placeholder 时立刻改回 */
 function ensurePlaceholderWatch() {
     const textarea = document.getElementById('send_textarea');
@@ -1533,6 +1555,7 @@ function ensurePlaceholderWatch() {
             .observe(textarea, { attributes: true, attributeFilter: ['placeholder'] });
     }
     syncPlaceholder();
+    bindTextareaGrow();
 }
 
 function buildApp() {
