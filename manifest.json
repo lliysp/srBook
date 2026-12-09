@@ -6,7 +6,7 @@
   "js": "index.js",
   "css": "style.css",
   "author": "lliysp",
-  "version": "0.6.67-beta",
+  "version": "0.6.68-beta",
   "minimum_client_version": "1.13.0",
   "auto_update": false
 }

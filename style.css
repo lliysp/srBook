@@ -4170,21 +4170,14 @@ body.xhs #xhs-app button {
         background: #fff !important;
     }
 
-    html:not(.xhs-ready) body::after {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: 2147483647;
-        background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='844'%3E%3Crect width='390' height='844' fill='%23fff'/%3E%3Ctext x='195' y='398' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='48' font-weight='900' letter-spacing='2' fill='%23ff2442'%3E%E5%B0%8F%E7%BA%A2%E4%B9%A6%3C/text%3E%3Ctext x='195' y='438' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='13' letter-spacing='3' fill='%238a8a8a'%3E%E4%BD%A0%E7%9A%84%E7%94%9F%E6%B4%BB%E5%85%B4%E8%B6%A3%E7%A4%BE%E5%8C%BA%3C/text%3E%3C/svg%3E") center / contain no-repeat;
-    }
-
-    /* 启动页在的时候，body 里所有东西都别露脸：
-       酒馆原生界面、action loader 的 ST 图标 + 「正在初始化…」+ 齿轮，全都藏在白幕后面 */
-    html:not(.xhs-ready) body {
-        background: #fff !important;
-    }
-
-    html:not(.xhs-ready) body > * {
+    /* 启动页（真实 DOM 节点 #xhs-splash，内联样式，挂在 body 里）
+       它存在期间，body 的其它子元素都藏起来，只剩这张白幕 */
+    html.xhs-booting body > :not(#xhs-splash),
+    body.xhs-splashing > :not(#xhs-splash) {
         visibility: hidden !important;
+    }
+
+    body.xhs-splashing > #xhs-splash {
+        visibility: visible !important;
     }
 }

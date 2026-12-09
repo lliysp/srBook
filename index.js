@@ -53,23 +53,43 @@ const STYLE_SRC = SCRIPT_SRC ? SCRIPT_SRC.split('?')[0].replace(/index\.js$/, 's
  * ------------------------------------------------------------------------- */
 
 const SPLASH_ID = 'xhs-splash';
-const SPLASH_MIN_MS = 650;   // 启动页最短停留时间，避免一闪而过
+const SPLASH_MIN_MS = 650;
 let splashMountedAt = 0;
+let splashNode = null;
 
-/* 启动页现在是纯 CSS：给 <html> 加 .xhs-booting，style.css 里的 body::after 就是那张全屏
- * 「小红书 / 你的生活兴趣社区」白幕。不用往 DOM 里插节点，也就不怕酒馆的层级和 transform。 */
+/* 启动页用真实 DOM（不是伪元素）：能确定性地渲染在 body 之上，
+ * 内容就是「小红书 / 你的生活兴趣社区」两行字。 */
 function mountSplash() {
     if (typeof window === 'undefined' || window.self !== window.top) return;
     if (!window.matchMedia(MOBILE_MQ).matches) return;
     splashMountedAt = Date.now();
     document.documentElement.classList.add('xhs-booting');
+
+    if (document.getElementById(SPLASH_ID)) return;
+    splashNode = document.createElement('div');
+    splashNode.id = SPLASH_ID;
+    // 内联样式：不依赖 style.css 是否来得及加载
+    splashNode.style.cssText = [
+        'position:fixed', 'top:0', 'left:0', 'width:100vw', 'height:100vh',
+        'z-index:2147483647',
+        'display:flex', 'flex-direction:column', 'align-items:center', 'justify-content:center',
+        'gap:14px', 'background:#fff', 'margin:0', 'padding:0',
+        'font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif',
+    ].join(';');
+    splashNode.innerHTML = '<div style="font-size:46px;font-weight:900;letter-spacing:2px;line-height:1;color:#ff2442">小红书</div>'
+        + '<div style="font-size:13px;letter-spacing:3px;color:#8a8a8a">你的生活兴趣社区</div>';
+    document.body.appendChild(splashNode);
+    document.body.classList.add('xhs-splashing');
 }
 
 function removeSplash() {
     document.documentElement.classList.remove('xhs-booting');
+    document.body.classList.remove('xhs-splashing');
+    splashNode?.remove();
+    splashNode = null;
 }
 
-/** 首屏画好之后揭幕：保证启动页至少停 650ms，然后立刻摘掉（它还挡着点击） */
+/** 首屏画好之后揭幕：保证启动页至少停 650ms */
 function liftoffSplash() {
     document.documentElement.classList.add('xhs-ready');
     const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashMountedAt));
@@ -79,20 +99,11 @@ function liftoffSplash() {
 
 /* 这段 CSS 会写进「用户设置 → 自定义 CSS」。它由酒馆在加载设置时就应用（比扩展更早），
  * 所以原生界面刚被酒馆 loader 揭开的那一瞬间就已经被白幕盖住，中间不会露出原版顶栏。 */
-const EARLY_SPLASH_MARK = '/* srBook-early-splash */';
+const EARLY_SPLASH_MARK = '/* srBook-early-splash-v4 */';
 const EARLY_SPLASH_CSS = `${EARLY_SPLASH_MARK}
 @media (max-width: 768px) {
-    html:not(.xhs-ready) body::after {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: 2147483647;
-        background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='844'%3E%3Crect width='390' height='844' fill='%23fff'/%3E%3Ctext x='195' y='398' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='48' font-weight='900' letter-spacing='2' fill='%23ff2442'%3E%E5%B0%8F%E7%BA%A2%E4%B9%A6%3C/text%3E%3Ctext x='195' y='438' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='13' letter-spacing='3' fill='%238a8a8a'%3E%E4%BD%A0%E7%9A%84%E7%94%9F%E6%B4%BB%E5%85%B4%E8%B6%A3%E7%A4%BE%E5%8C%BA%3C/text%3E%3C/svg%3E") center / contain no-repeat;
-        animation: xhs-early-splash-out .01s 8s forwards;
-    }
     html:not(.xhs-ready) body { background: #fff !important; }
-    html:not(.xhs-ready) body > * { visibility: hidden !important; }
-    @keyframes xhs-early-splash-out { to { opacity: 0; visibility: hidden; } }
+    html:not(.xhs-ready) body > :not(#xhs-splash) { visibility: hidden !important; }
 }`;
 
 /** 一次性写进自定义 CSS（带标记，重复 boot 不会叠加）。下次刷新就从最早那一帧开始盖。 */
