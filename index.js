@@ -14,7 +14,7 @@
 
 const MODULE = 'xhs';
 const MOBILE_MQ = '(max-width: 768px)';
-const PLACEHOLDER_TEXT = '留下你的想法吧';
+const PLACEHOLDER_TEXT = '良言一句三冬暖，恶语伤人六月寒';
 
 /** @type {{chats: any[], tab: 'following'|'discover', filter: string|null, loading: boolean, loaded: boolean, booted: boolean, observer: MutationObserver|null, frame: number}} */
 const state = {
@@ -76,8 +76,7 @@ function mountSplash() {
         'gap:14px', 'background:#fff', 'margin:0', 'padding:0',
         'font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif',
     ].join(';');
-    splashNode.innerHTML = '<div style="font-size:46px;font-weight:900;letter-spacing:2px;line-height:1;color:#ff2442">小红书</div>'
-        + '<div style="font-size:13px;letter-spacing:3px;color:#8a8a8a">你的生活兴趣社区</div>';
+    splashNode.innerHTML = '<div style="font-size:44px;font-weight:800;letter-spacing:1px;line-height:1;color:#ff2442">srBook</div>';
     document.body.appendChild(splashNode);
     document.body.classList.add('xhs-splashing');
 }
@@ -99,9 +98,9 @@ function liftoffSplash() {
 
 /* 这段 CSS 会写进「用户设置 → 自定义 CSS」。它由酒馆在加载设置时就应用（比扩展更早），
  * 所以原生界面刚被酒馆 loader 揭开的那一瞬间就已经被白幕盖住，中间不会露出原版顶栏。 */
-const EARLY_SPLASH_MARK = '/* srBook-early-splash-v5 */';
-// base64 的 SVG：白底 + 小红书 + 标语（inline SVG 的 url 编码在某些内核里不渲染，base64 稳）
-const EARLY_SPLASH_SVG_B64 = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTAiIGhlaWdodD0iODQ0Ij48cmVjdCB3aWR0aD0iMzkwIiBoZWlnaHQ9Ijg0NCIgZmlsbD0iI2ZmZmZmZiIvPjx0ZXh0IHg9IjE5NSIgeT0iNDA0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iUGluZ0ZhbmcgU0MsTWljcm9zb2Z0IFlhSGVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iNDYiIGZvbnQtd2VpZ2h0PSI5MDAiIGZpbGw9IiNmZjI0NDIiPuWwj+e6ouS5pjwvdGV4dD48dGV4dCB4PSIxOTUiIHk9IjQ0NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9IlBpbmdGYW5nIFNDLE1pY3Jvc29mdCBZYUhlaSxzYW5zLXNlcmlmIiBmb250LXNpemU9IjEzIiBmaWxsPSIjOGE4YThhIj7kvaDnmoTnlJ/mtLvlhbTotqPnpL7ljLo8L3RleHQ+PC9zdmc+';
+const EARLY_SPLASH_MARK = '/* srBook-early-splash-v6 */';
+// base64 的 SVG：白底 + srBook 字标（inline SVG 的 url 编码在某些内核里不渲染，base64 稳）
+const EARLY_SPLASH_SVG_B64 = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTAiIGhlaWdodD0iODQ0Ij48cmVjdCB3aWR0aD0iMzkwIiBoZWlnaHQ9Ijg0NCIgZmlsbD0iI2ZmZmZmZiIvPjx0ZXh0IHg9IjE5NSIgeT0iNDIyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iUGluZ0ZhbmcgU0MsTWljcm9zb2Z0IFlhSGVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iNDQiIGZvbnQtd2VpZ2h0PSI4MDAiIGxldHRlci1zcGFjaW5nPSIxIiBmaWxsPSIjZmYyNDQyIj5zckJvb2s8L3RleHQ+PC9zdmc+';
 const EARLY_SPLASH_CSS = `${EARLY_SPLASH_MARK}
 @media (max-width: 768px) {
     html:not(.xhs-ready) body { background: #fff !important; }
@@ -123,7 +122,8 @@ function ensureEarlySplashCss() {
     const area = document.getElementById('customCSS');
     if (!area) return;
     if (String(area.value).includes(EARLY_SPLASH_MARK)) return;
-    area.value = `${EARLY_SPLASH_CSS}\n${area.value}`;
+    // 追加到末尾：新规则要压过以前版本写进去的旧启动页
+    area.value = `${area.value}\n${EARLY_SPLASH_CSS}`;
     area.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
