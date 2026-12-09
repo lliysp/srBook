@@ -2349,7 +2349,19 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         padding: 6px 2px !important;
     }
 
-    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt > .drag-handle,
+    /* 手机端排序只能抓这个手柄（PromptManager 里 handle: isMobile() ? '.drag-handle' : null），
+       所以必须显示出来，只是做成浅灰小字，不抢眼 */
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt > .drag-handle {
+        display: inline-flex !important;
+        align-items: center;
+        padding-right: 2px;
+        color: #c2c2c2;
+        font-size: 13px;
+        line-height: 1;
+        cursor: grab;
+        touch-action: none;
+    }
+
     body.xhs #left-nav-panel .completion_prompt_manager_prompt_name > .fa-fw {
         display: none !important;
     }
