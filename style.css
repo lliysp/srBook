@@ -4069,7 +4069,7 @@ body.xhs #chat .mes_text :where(em, i, cite) {
 
 /* 行内代码：不铺底色、不换字体，只用更沉的灰 + 微加粗，和正文区分但不割裂 */
 body.xhs #chat .mes_text code:not(pre code) {
-    color: #8a807a !important;
+    color: var(--xhs-code-inline, #8a807a) !important;
     font-size: .9em !important;
     background: transparent !important;
     border: 0 !important;
@@ -4081,7 +4081,7 @@ body.xhs #chat .mes_text code:not(pre code) {
 /* 代码块：一块浅灰卡片 + 等宽字体，和行内代码形成明显区分 */
 body.xhs #chat .mes_text pre {
     position: relative;
-    background: #f6f6f6 !important;
+    background: var(--xhs-code-block-bg, #f6f6f6) !important;
     border: 0 !important;
     border-radius: 10px !important;
     padding: 10px 12px !important;
@@ -4099,7 +4099,7 @@ body.xhs #chat .mes_text pre code {
     background: transparent !important;
     border: 0 !important;
     padding: 0 !important;
-    color: #3a3a3a !important;
+    color: var(--xhs-code-text, #3a3a3a) !important;
     font-size: 12px !important;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
     font-weight: 400 !important;
@@ -4119,7 +4119,7 @@ body.xhs #chat .mes_text pre .code-copy {
     background: transparent !important;
     border: 0 !important;
     border-radius: 6px;
-    color: #9a9a9a !important;
+    color: var(--xhs-code-copy, #9a9a9a) !important;
     font-size: 11px !important;
     font-family: inherit !important;
     letter-spacing: .5px;
