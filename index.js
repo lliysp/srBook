@@ -2391,16 +2391,6 @@ function decorateMessages() {
         if (!block) continue;
         mes.dataset.xhsHead = '1';
 
-        // 档案馆的「改字」挂在原生 .mesIDDisplay 上；它默认不显示（要在设置里开「显示消息 ID」），
-        // 这里补一个隐藏的原生节点，我们自己的「#n」点一下就能转发过去
-        if (!block.querySelector('.mesIDDisplay')) {
-            const idNode = document.createElement('span');
-            idNode.className = 'mesIDDisplay';
-            idNode.textContent = `#${mesid}`;
-            idNode.style.display = 'none';
-            block.appendChild(idNode);
-        }
-
         const name = mes.getAttribute('ch_name') || '';
         if (!name) continue;
 
@@ -2410,6 +2400,17 @@ function decorateMessages() {
         const swipes = Number(chat[Number(mesid)]?.swipes?.length) || 1;
         const current = Number(mes.getAttribute('swipeid') || 0) + 1;
         const avatarSrc = mes.querySelector('.mesAvatarWrapper img')?.getAttribute('src') || '';
+
+        // 档案馆的「改字」挂在原生 .mesIDDisplay 上；它默认不显示（要在设置里开「显示消息 ID」），
+        // 这里补一个隐藏的原生节点，我们自己的「#n」点一下就能转发过去。
+        // 注意：必须放在 mesid 解构之后，否则会 TDZ 崩掉整个装饰流程。
+        if (!block.querySelector('.mesIDDisplay')) {
+            const idNode = document.createElement('span');
+            idNode.className = 'mesIDDisplay';
+            idNode.textContent = `#${mesid}`;
+            idNode.style.display = 'none';
+            block.appendChild(idNode);
+        }
 
         // 0 楼不再复用一次顶栏（顶部导航栏已经有头像/关注/分享，重复一遍很丑）
         let headNode = null;
@@ -2468,6 +2469,7 @@ function decorateMessages() {
                 </span>`;
         }
         block.appendChild(foot);
+        syncExtraButtons(mes, foot);
 
         // 滑动条：最后一条永远显示（右箭头=重 roll）；其他楼层只有多版本才显示；user 楼层不显示
         const isLast = Number(mesid) === ((ctx().chat?.length ?? 0) - 1);
@@ -2517,6 +2519,66 @@ function refreshSwipeLabels() {
         const text = `${current}/${total} ›`;
         if (btn.textContent !== text) btn.textContent = text;
     });
+}
+
+/** 酒馆 / 插件往 .mes_buttons 里塞的额外按钮（档案馆书签之类），我们那行把它镜像出来。
+ *  .mes_buttons 被主题藏起来了，不镜像的话插件入口就等于消失了。 */
+const MES_BUTTON_HANDLED = [
+    'mes_copy', 'mes_edit', 'mes_translate', 'mes_narrate', 'sd_message_gen',
+    'mes_embed', 'mes_create_bookmark', 'mes_create_branch', 'mes_hide', 'mes_unhide',
+    'mes_buttons', 'mes_button',
+];
+
+function syncExtraButtons(mes, foot) {
+    const tools = foot?.querySelector('.xhs-msg-tools');
+    const bar = mes.querySelector('.mes_buttons');
+    if (!tools || !bar) return;
+    const handled = MES_BUTTON_HANDLED;
+    const extras = [...bar.children].filter(btn => {
+        const cls = typeof btn.className === 'string' ? btn.className : '';
+        if (!cls) return false;
+        if ([...btn.classList].some(name => handled.includes(name))) return false;
+        return Boolean(btn.getAttribute('title') || btn.querySelector('i'));
+    });
+
+    // 先清掉已经不存在的镜像
+    tools.querySelectorAll('.xhs-msg-extra').forEach(node => {
+        if (!extras.some(btn => btn.className === node.dataset.mirror)) node.remove();
+    });
+
+    for (const btn of extras) {
+        const key = btn.className;
+        const iconClass = btn.querySelector('i')?.className || 'fa-regular fa-bookmark';
+        let mirror = [...tools.querySelectorAll('.xhs-msg-extra')].find(node => node.dataset.mirror === key);
+        if (!mirror) {
+            mirror = document.createElement('button');
+            mirror.className = 'xhs-msg-extra';
+            mirror.dataset.mirror = key;
+            mirror.addEventListener('click', event => {
+                event.stopPropagation();
+                btn.click();
+                setTimeout(() => syncExtraButtons(mes, foot), 320);
+            });
+            tools.insertBefore(mirror, tools.firstChild);
+        }
+        if (mirror.dataset.icon !== iconClass) {
+            mirror.dataset.icon = iconClass;
+            mirror.innerHTML = `<i class="${iconClass}"></i>`;
+        }
+        mirror.title = btn.getAttribute('title') || '';
+    }
+}
+
+/** 所有楼层补一遍（插件可能晚一步才注入按钮） */
+function syncAllExtraButtons() {
+    document.querySelectorAll('#chat .mes').forEach(mes => {
+        syncExtraButtons(mes, mes.querySelector('.xhs-msg-foot'));
+    });
+}
+
+// 调试入口（只在 URL 带 xhsdebug 时挂出去，平时不占全局）
+if (DEBUG) {
+    globalThis.__xhsDebug = { syncAllExtraButtons, decorateMessages, updateMode };
 }
 
 /** 最后一楼下面的「查看被折叠的评论」 */
@@ -2742,6 +2804,7 @@ function updateMode() {
         syncChatbar();
         decorateMessages();
         decorateNoteImage();
+        syncAllExtraButtons();
     }
     if (home) void refresh(!state.loaded);
 }

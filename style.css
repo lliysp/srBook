@@ -3778,6 +3778,23 @@ body.xhs.xhs-chat #chat .mes .xhs-msg-like {
     cursor: pointer;
 }
 
+/* 插件塞进酒馆原生按钮栏的额外操作（档案馆的书签等），镜像到我们这一行 */
+body.xhs.xhs-chat #chat .mes .xhs-msg-extra {
+    border: 0;
+    background: none;
+    padding: 0;
+    margin-right: 12px;
+    font-size: 15px;
+    line-height: 1;
+    color: #c9c9c9;
+    cursor: pointer;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-msg-extra:active,
+body.xhs.xhs-chat #chat .mes .xhs-msg-extra.saved {
+    color: var(--xhs-red);
+}
+
 body.xhs.xhs-chat #chat .mes .xhs-msg-like:active {
     color: var(--xhs-red);
 }
