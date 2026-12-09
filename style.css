@@ -2347,7 +2347,7 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
        调成近白，只比抽屉白底深一点点 */
     body.xhs #left-nav-panel #completion_prompt_manager,
     body.xhs #left-nav-panel .xhs-entries-section {
-        background: #fbfbfb !important;
+        background: #fdfdfd !important;
         border-radius: 12px;
     }
 
