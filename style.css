@@ -626,8 +626,19 @@ body.xhs #extensionsMenuButton::before {
     content: "\f067" !important;
 }
 
-/* 输入栏右侧的插件/脚本按钮（提示词拆分、脚本播放暂停等）交给它们自己画，
-   我们不动它们的大小和颜色 —— 上一版把它们强行提亮，结果变成一排彩色大方块 */
+/* 输入栏右侧只留「发送」和生成时的「停止」。
+   其余（STscript 播放/暂停/停止、继续生成、角色扮演、以及插件塞进来的入口如「提示词拆分」）
+   在这里全部隐藏，保持只有输入框 + 发送的干净样子 */
+body.xhs #rightSendForm > :not(#send_but):not(#mes_stop) {
+    display: none !important;
+}
+
+/* 停止按钮保留，但去掉彩色方块，和整体灰阶统一 */
+body.xhs #rightSendForm > #mes_stop {
+    opacity: 0.75 !important;
+    color: #8a8a8a !important;
+    font-size: 15px;
+}
 body.xhs #send_but {
     font-family: inherit !important;
     width: auto !important;
