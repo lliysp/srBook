@@ -2650,7 +2650,8 @@ const MSG_ACTIONS = [
     ['朗读', 'fa-bullhorn', '.mes_narrate'],
     ['生成图片', 'fa-paintbrush', '.sd_message_gen'],
     ['嵌入附件', 'fa-paperclip', '.mes_embed'],
-    ['创建书签', 'fa-flag-checkered', '.mes_create_bookmark'],
+    ['创建检查点', 'fa-flag-checkered', '.mes_create_bookmark'],
+    ['打开检查点', 'fa-bookmark', '.mes_bookmark'],
     ['创建分支', 'fa-code-branch', '.mes_create_branch'],
     ['隐藏消息', 'fa-eye', '.mes_hide'],
     ['显示消息', 'fa-eye-slash', '.mes_unhide'],
@@ -2717,17 +2718,12 @@ function openMessageMenu(mes) {
         menu.appendChild(row);
     }
 
-    // 酒馆 / 插件往「额外消息按钮」区塞的按钮（提示词拆分之类）也收进来，
-    // 这样它们不用占着消息底栏，需要时在菜单里点。同名/已有的动作跳过。
-    const coreLabels = MSG_ACTIONS.map(([label]) => label);
-    const seenLabels = new Set(coreLabels);
+    // 只把「提示词拆分」这一个插件入口收进菜单（它原来贴在消息底栏上）。
+    // 别的插件按钮不动，保持底栏干净、菜单也不膨胀。
+    const EXTRA_MENU_TITLES = ['提示词拆分', 'Itemization', 'Prompt Itemization'];
     for (const node of mes.querySelectorAll('.extraMesButtons > *')) {
         const title = (node.getAttribute('title') || node.getAttribute('aria-label') || '').trim();
-        if (!title || seenLabels.has(title)) continue;
-        // 只跟「原生动作」做前缀比对（翻译 / 翻译消息），插件之间的「提示词」「提示词拆分」都保留
-        const covered = coreLabels.some(label => label && (title.startsWith(label) || label.startsWith(title)));
-        if (covered) continue;
-        seenLabels.add(title);
+        if (!title || !EXTRA_MENU_TITLES.includes(title)) continue;
         const icon = [...node.classList].find(name => /^fa-[a-z]/.test(name)
             && !/^fa-(solid|regular|light|thin|sharp|brands|xs|sm|lg|xl|2xl|fw|ul|li|border|spin|pulse)$/.test(name))
             || 'fa-ellipsis';
