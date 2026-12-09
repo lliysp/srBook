@@ -2995,6 +2995,13 @@ function boot() {
         if (isSidebarOpen()) closeSidebar();
         if (isLookOpen()) closeLook();
     });
+    // 世界书的全局多选：焦点还在 select 上时，Chromium 用系统高亮画选中行（深灰条），
+    // 只有失焦后才轮到 accent-color。选完立刻 blur，让样式马上生效。
+    document.addEventListener('change', event => {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.id === 'world_info') target.blur();
+    }, true);
+
     // 抽屉开关只改 class，靠这个把 ✕ 状态跟上
     const holder = document.getElementById('top-settings-holder');
     if (holder) {
