@@ -2974,17 +2974,10 @@ function measureLayout() {
     ].join(' | '));
 }
 
-/** 启动遮罩还在的话，给它补一个「小红书」字标（遮罩消失得早，这里只是尽力而为） */
-function decorateLoader() {
-    const loader = document.getElementById('loader');
-    if (!loader || loader.dataset.xhsBrand) return;
-    loader.dataset.xhsBrand = '1';
-    loader.classList.add('xhs-loader');
-    const brand = document.createElement('div');
-    brand.className = 'xhs-loader-brand';
-    brand.innerHTML = '<b>小红书</b><small>你的生活兴趣社区</small>';
-    loader.appendChild(brand);
-}
+/** 启动遮罩（灰底 + ST 图标 + 正在初始化 + 齿轮）是酒馆自己的阶段，
+ *  这里**不再**往里塞小红书字标 —— 那会让第二段和第三段叠在一起。
+ *  小红书启动页是独立的一屏（style.css / 自定义 CSS 里的 body::after）。 */
+function decorateLoader() {}
 
 function boot() {
     if (state.booted) return;
