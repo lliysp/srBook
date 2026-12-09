@@ -2341,6 +2341,14 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         margin: 4px 0 !important;
     }
 
+    /* 「预设条目」这块的底色原来跟着 --black30a（≈#f5f5f5），压得有点重；
+       调成近白，只比抽屉白底深一点点 */
+    body.xhs #left-nav-panel #completion_prompt_manager,
+    body.xhs #left-nav-panel .xhs-entries-section {
+        background: #fbfbfb !important;
+        border-radius: 12px;
+    }
+
     body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt {
         display: flex;
         align-items: center;
