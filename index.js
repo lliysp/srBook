@@ -29,6 +29,12 @@ const state = {
     frame: 0,
 };
 
+// 记住上次待的 tab：从聊天退出来回到原来那一页，而不是每次都跳「关注」
+try {
+    const savedTab = localStorage.getItem('xhs:last-tab');
+    if (savedTab && ['following', 'discover', 'place'].includes(savedTab)) state.tab = savedTab;
+} catch { /* 隐私模式下读不到，用默认值 */ }
+
 function ctx() {
     return SillyTavern.getContext();
 }
@@ -742,11 +748,14 @@ function renderGrid(grid, list) {
     grid.innerHTML = list.length ? renderColumns(list) : renderEmpty();
 }
 
+const TAB_STORAGE_KEY = 'xhs:last-tab';
+
 function switchTab(next) {
     if (!['following', 'discover', 'place'].includes(next)) return;
     if (next === state.tab) return;
     state.tab = next;
     state.filter = null;
+    try { localStorage.setItem(TAB_STORAGE_KEY, next); } catch { /* 隐私模式忽略 */ }
     render();
     document.querySelector('#xhs-app .xhs-scroll')?.scrollTo({ top: 0 });
 }

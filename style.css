@@ -2792,11 +2792,29 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         color: #333 !important;
     }
 
-    /* 多选列表的选中高亮走 accent-color，光写 option:checked 在 Chromium 上不生效 */
+    /* 多选列表：不要灰底横条（那玩意在卡片里特别脏），选中只把字变成小红书红。
+       高亮本身交给 accent-color = 白色，等于让系统那条灰条消失 */
     body.xhs select,
     body.xhs select[multiple],
     body.xhs #world_info {
-        accent-color: #d9d9d9 !important;
+        accent-color: #ffffff !important;
+    }
+
+    /* 世界书多选这块用比输入框更浅的底，和卡片同色，看起来是「一块列表」而不是「一个灰盒子」 */
+    body.xhs #world_info {
+        background: #f5f5f5 !important;
+    }
+
+    body.xhs select option,
+    body.xhs #world_info option {
+        padding: 5px 8px;
+        color: #333;
+    }
+
+    body.xhs select option:checked,
+    body.xhs #world_info option:checked {
+        color: var(--xhs-red) !important;
+        font-weight: 600;
     }
 
     /* 遮罩别用主题那层 0.7 的黑：手机上会把整页压死 */
