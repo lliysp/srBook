@@ -2810,6 +2810,14 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         accent-color: #ffffff !important;
     }
 
+    /* 下拉框不要「框套框」：外层卡片/弹窗已经有底色了，select 自己再铺一层同色
+       会叠加成两层深浅不同的灰。这里把它透明化，只保留外层那一层底色。 */
+    body.xhs select {
+        background-color: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
     /* 世界书多选这块用比输入框更浅的底，和卡片同色，看起来是「一块列表」而不是「一个灰盒子」 */
     body.xhs #world_info {
         background: #f5f5f5 !important;
