@@ -3778,6 +3778,47 @@ body.xhs.xhs-chat #chat .mes .xhs-msg-like {
     cursor: pointer;
 }
 
+/* 点头像展开的小浮层：楼层 / Token / 耗时（数据来自原生节点，平时隐藏） */
+body.xhs.xhs-chat #chat .mes .mesAvatarWrapper {
+    position: relative;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-avatar-stats {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 92px;
+    padding: 7px 10px;
+    background: #fff;
+    border: 1px solid #f0f0f0;
+    border-radius: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #6f6f6f;
+    white-space: nowrap;
+    box-shadow: none;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-avatar-stats.is-open {
+    display: flex;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-avatar-stats b {
+    margin-right: 6px;
+    font-weight: 400;
+    color: #b0b0b0;
+}
+
+/* 原生的「0.12s / 34t」一直挂在头像下面太吵，改成点头像才看 */
+body.xhs.xhs-chat #chat .mes .mes_timer,
+body.xhs.xhs-chat #chat .mes .tokenCounterDisplay {
+    display: none !important;
+}
+
 /* 原生动作栏整体搬进底栏右侧：插件往里加的按钮（档案馆书签等）自动出现，
    我们不要的原生按钮由 JS 打上 .xhs-bar-hide 再在这里隐藏 */
 body.xhs.xhs-chat #chat .mes .xhs-native-bar {

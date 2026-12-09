@@ -2470,6 +2470,7 @@ function decorateMessages() {
         }
         block.appendChild(foot);
         mountButtonBar(mes, foot);
+        decorateAvatarStats(mes);
 
         // 滑动条：最后一条永远显示（右箭头=重 roll）；其他楼层只有多版本才显示；user 楼层不显示
         const isLast = Number(mesid) === ((ctx().chat?.length ?? 0) - 1);
@@ -2560,6 +2561,43 @@ function syncButtonBars() {
 // 调试入口（只在 URL 带 xhsdebug 时挂出去，平时不占全局）
 if (DEBUG) {
     globalThis.__xhsDebug = { syncButtonBars, decorateMessages, updateMode };
+}
+
+/** 点头像 → 头像下面弹出这条消息的「楼层 / Token / 耗时」。
+ *  数据本来就有（原生 .mesIDDisplay / .tokenCounterDisplay / .mes_timer 都在头像容器里），
+ *  平时藏起来不打断版式，点开才看。 */
+function decorateAvatarStats(mes) {
+    const wrapper = mes.querySelector('.mesAvatarWrapper');
+    if (!wrapper || wrapper.querySelector('.xhs-avatar-stats')) return;
+    const avatar = wrapper.querySelector('.avatar');
+    if (!avatar) return;
+
+    const pop = document.createElement('div');
+    pop.className = 'xhs-avatar-stats';
+    wrapper.appendChild(pop);
+
+    avatar.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const rows = [];
+        const idText = wrapper.querySelector('.mesIDDisplay')?.textContent.trim() || '';
+        const tokenText = wrapper.querySelector('.tokenCounterDisplay')?.textContent.trim() || '';
+        const timeText = wrapper.querySelector('.mes_timer')?.textContent.trim() || '';
+        if (idText) rows.push(['楼层', idText]);
+        if (tokenText) rows.push(['Token', tokenText]);
+        if (timeText) rows.push(['耗时', timeText]);
+        if (!rows.length) rows.push(['提示', '本层还没有数据']);
+        pop.innerHTML = rows.map(([key, value]) => `<span><b>${key}</b>${escapeHtml(value)}</span>`).join('');
+
+        const willOpen = !pop.classList.contains('is-open');
+        document.querySelectorAll('#chat .xhs-avatar-stats.is-open').forEach(node => node.classList.remove('is-open'));
+        if (willOpen) pop.classList.add('is-open');
+    });
+}
+
+/** 把所有头像小浮层关掉 */
+function closeAvatarStats() {
+    document.querySelectorAll('#chat .xhs-avatar-stats.is-open').forEach(node => node.classList.remove('is-open'));
 }
 
 /** 最后一楼下面的「查看被折叠的评论」 */
@@ -2687,6 +2725,7 @@ function onMessageToolClick(event) {
     const action = target?.closest('[data-xhs]')?.dataset.xhs;
     if (!action) {
         closeMessageMenus();
+        closeAvatarStats();
         document.querySelectorAll('#chat .mes.xhs-actions-open').forEach(mes => {
             mes.classList.remove('xhs-actions-open');
             mes.querySelector('.ch_name')?.style.removeProperty('display');
