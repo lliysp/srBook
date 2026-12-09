@@ -3109,6 +3109,20 @@ body.xhs {
     /* SillyTavern 全局没定义这个变量，但 QR 这类插件拿它当输入栏按钮高度；
        不定义的话 height: var(...) 无效 → 按钮塌成 0 高，看起来就是「入口没出来」 */
     --buttons-bar-height: 30px;
+
+    /* ---------- 防别的主题把版式搞乱 ----------
+       用户如果套了别的酒馆主题（深色、大圆角、重阴影、宽聊天区……），
+       下面这些变量会被强行拉回「扁平 + 白底 + 无阴影」，版式就不会塌。
+       想改整体风格仍然改 --xhs-* 那组，这里只是兜底。 */
+    --SmartThemeBlurStrength: 0px !important;
+    --SmartThemeBlurTintColor: #ffffff !important;
+    --SmartThemeChatTintColor: transparent !important;
+    --SmartThemeShadowColor: transparent !important;
+    --SmartThemeShadowWidth: 0px !important;
+    --SmartThemeBorderColor: transparent !important;
+    --SmartThemeUserMesBlurTintColor: transparent !important;
+    --SmartThemeBotMesBlurTintColor: transparent !important;
+    --SmartThemeQuoteColor: #d64559 !important;
 }
 
 /* 字体只作用于正文，不动界面 */
