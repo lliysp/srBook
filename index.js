@@ -77,6 +77,33 @@ function liftoffSplash() {
     else removeSplash();
 }
 
+/* 这段 CSS 会写进「用户设置 → 自定义 CSS」。它由酒馆在加载设置时就应用（比扩展更早），
+ * 所以原生界面刚被酒馆 loader 揭开的那一瞬间就已经被白幕盖住，中间不会露出原版顶栏。 */
+const EARLY_SPLASH_MARK = '/* srBook-early-splash */';
+const EARLY_SPLASH_CSS = `${EARLY_SPLASH_MARK}
+@media (max-width: 768px) {
+    html:not(.xhs-ready) body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='844'%3E%3Crect width='390' height='844' fill='%23fff'/%3E%3Ctext x='195' y='398' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='48' font-weight='900' letter-spacing='2' fill='%23ff2442'%3E%E5%B0%8F%E7%BA%A2%E4%B9%A6%3C/text%3E%3Ctext x='195' y='438' text-anchor='middle' font-family='PingFang SC,Microsoft YaHei,sans-serif' font-size='13' letter-spacing='3' fill='%238a8a8a'%3E%E4%BD%A0%E7%9A%84%E7%94%9F%E6%B4%BB%E5%85%B4%E8%B6%A3%E7%A4%BE%E5%8C%BA%3C/text%3E%3C/svg%3E") center / contain no-repeat;
+        animation: xhs-early-splash-out .01s 8s forwards;
+    }
+    html:not(.xhs-ready) body { background: #fff !important; }
+    html:not(.xhs-ready) body > * { visibility: hidden !important; }
+    @keyframes xhs-early-splash-out { to { opacity: 0; visibility: hidden; } }
+}`;
+
+/** 一次性写进自定义 CSS（带标记，重复 boot 不会叠加）。下次刷新就从最早那一帧开始盖。 */
+function ensureEarlySplashCss() {
+    const area = document.getElementById('customCSS');
+    if (!area) return;
+    if (String(area.value).includes(EARLY_SPLASH_MARK)) return;
+    area.value = `${EARLY_SPLASH_CSS}\n${area.value}`;
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 mountSplash();
 
 
@@ -3021,6 +3048,7 @@ function boot() {
     updateMode();
     // 首屏已经画好：撤掉主题里那张启动页（连续两帧，确保真的上屏了再揭幕）
     requestAnimationFrame(() => requestAnimationFrame(liftoffSplash));
+    ensureEarlySplashCss();
     setTimeout(syncPlaceholder, 1500);
     document.addEventListener('focusin', event => {
         if (event.target instanceof Element && event.target.id === 'send_textarea') {

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * XHS Layout — 仿小红书版式
  * v0.1：顶栏 + 首页信息流 + 输入区（仅移动端生效）
  */
@@ -4158,10 +4158,10 @@ body.xhs #xhs-app button {
 }
 
 /* ---------- 首屏启动页（纯 CSS，扩展脚本一加载就盖） ----------
-   盖住酒馆原生界面在主题就绪前的那几帧：html.xhs-booting 由 index.js 在最早期加上，
+   盖住酒馆原生界面在主题就绪前的那几帧：html:not(.xhs-ready) 由 index.js 在最早期加上，
    首屏画完后揭幕。样式放在 body::after 上，不插 DOM，避开层级/transform 的坑。 */
 @media (max-width: 768px) {
-    html.xhs-booting body::after {
+    html:not(.xhs-ready) body::after {
         content: "";
         position: fixed;
         inset: 0;
@@ -4171,11 +4171,11 @@ body.xhs #xhs-app button {
 
     /* 启动页在的时候，body 里所有东西都别露脸：
        酒馆原生界面、action loader 的 ST 图标 + 「正在初始化…」+ 齿轮，全都藏在白幕后面 */
-    html.xhs-booting body {
+    html:not(.xhs-ready) body {
         background: #fff !important;
     }
 
-    html.xhs-booting body > * {
+    html:not(.xhs-ready) body > * {
         visibility: hidden !important;
     }
 }
