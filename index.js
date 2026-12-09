@@ -2718,22 +2718,18 @@ function openMessageMenu(mes) {
         menu.appendChild(row);
     }
 
-    // 只把「提示词拆分」这一个插件入口收进菜单（它原来贴在消息底栏上）。
-    // 别的插件按钮不动，保持底栏干净、菜单也不膨胀。
-    const EXTRA_MENU_TITLES = ['提示词拆分', 'Itemization', 'Prompt Itemization'];
-    for (const node of mes.querySelectorAll('.extraMesButtons > *')) {
-        const title = (node.getAttribute('title') || node.getAttribute('aria-label') || '').trim();
-        if (!title || !EXTRA_MENU_TITLES.includes(title)) continue;
-        const icon = [...node.classList].find(name => /^fa-[a-z]/.test(name)
-            && !/^fa-(solid|regular|light|thin|sharp|brands|xs|sm|lg|xl|2xl|fw|ul|li|border|spin|pulse)$/.test(name))
-            || 'fa-ellipsis';
+    // 「提示词拆分」：酒馆的原生入口是每层的 .mes_prompt（pointerup 委托在 document 上），
+    // 模板里默认 inline display:none，有提示词存档时酒馆才把它打开。
+    // 注意只能看 inline 样式：我们的 CSS 也把它藏了，computed 永远是 none
+    const promptNode = mes.querySelector('.mes_prompt');
+    if (promptNode && promptNode.style.display !== 'none') {
         const row = document.createElement('button');
         row.className = 'xhs-mm-item';
-        row.innerHTML = `<i class="fa-solid ${escapeHtml(icon)}"></i><span>${escapeHtml(title)}</span>`;
+        row.innerHTML = '<i class="fa-solid fa-square-poll-horizontal"></i><span>提示词拆分</span>';
         row.addEventListener('click', event => {
             event.stopPropagation();
             closeMessageMenus();
-            node.click();
+            promptNode.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
         });
         menu.appendChild(row);
         count += 1;

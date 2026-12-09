@@ -632,6 +632,21 @@ body.xhs #rightSendForm > :is(#stscript_continue, #stscript_pause, #stscript_sto
     display: none !important;
 }
 
+/* QR 小火箭：单独提亮（不要动别的插件按钮，否则又会变成一排彩色方块） */
+body.xhs #rightSendForm > #quick-reply-rocket-button {
+    opacity: 1 !important;
+    color: #8a8a8a !important;
+    min-width: 26px;
+    min-height: 26px;
+}
+
+body.xhs #rightSendForm > #quick-reply-rocket-button img {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+}
+
 /* 停止按钮保留，但去掉彩色方块，和整体灰阶统一 */
 body.xhs #rightSendForm > #mes_stop {
     opacity: 0.75 !important;
