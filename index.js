@@ -1128,7 +1128,7 @@ function decorateNoteImage() {
 let pressTimer = 0;
 let pressOrigin = null;
 let pressKey = '';
-let longPressFired = false;
+let longPressFiredAt = 0;
 
 function bindLongPress(app) {
     app.addEventListener('pointerdown', event => {
@@ -1140,7 +1140,7 @@ function bindLongPress(app) {
         if (DEBUG) showDebug(`press ${pressKey}`);
         clearTimeout(pressTimer);
         pressTimer = setTimeout(() => {
-            longPressFired = true;
+            longPressFiredAt = Date.now();
             openCardMenu(pressKey);
         }, 520);
     });
@@ -1250,8 +1250,11 @@ function handleAppClick(event) {
     const avatar = target.closest('[data-avatar]')?.dataset.avatar ?? null;
     const place = target.closest('[data-place]')?.dataset.place ?? '';
 
-    if (longPressFired) {
-        longPressFired = false;
+    // 长按之后紧跟着的那一次 click 要吞掉（不然会立刻把菜单里的项也点一遍），
+    // 但不能像以前那样用一个布尔标记把「之后的每一次点击」都吞掉 —— 那会导致
+    // 「设置地点」要点两次才生效。这里只认 500ms 内那一下。
+    if (longPressFiredAt && Date.now() - longPressFiredAt < 500) {
+        longPressFiredAt = 0;
         return;
     }
     if (action === 'pick') {
