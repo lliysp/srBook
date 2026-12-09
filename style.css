@@ -3778,20 +3778,43 @@ body.xhs.xhs-chat #chat .mes .xhs-msg-like {
     cursor: pointer;
 }
 
-/* 插件塞进酒馆原生按钮栏的额外操作（档案馆的书签等），镜像到我们这一行 */
-body.xhs.xhs-chat #chat .mes .xhs-msg-extra {
+/* 原生动作栏整体搬进底栏右侧：插件往里加的按钮（档案馆书签等）自动出现，
+   我们不要的原生按钮由 JS 打上 .xhs-bar-hide 再在这里隐藏 */
+body.xhs.xhs-chat #chat .mes .xhs-native-bar {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-native-bar .xhs-bar-hide {
+    display: none !important;
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-native-bar > :is(div, span, button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border: 0;
     background: none;
     padding: 0;
-    margin-right: 12px;
     font-size: 15px;
     line-height: 1;
     color: #c9c9c9;
     cursor: pointer;
 }
 
-body.xhs.xhs-chat #chat .mes .xhs-msg-extra:active,
-body.xhs.xhs-chat #chat .mes .xhs-msg-extra.saved {
+body.xhs.xhs-chat #chat .mes .xhs-native-bar > :is(div, span, button):active {
+    color: var(--xhs-red);
+}
+
+body.xhs.xhs-chat #chat .mes .xhs-native-bar i {
+    font-size: 15px;
+    color: inherit;
+}
+
+/* 书签「已收录」时由插件加的 .saved 类 */
+body.xhs.xhs-chat #chat .mes .xhs-native-bar .saved {
     color: var(--xhs-red);
 }
 

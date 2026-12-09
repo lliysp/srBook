@@ -2469,7 +2469,7 @@ function decorateMessages() {
                 </span>`;
         }
         block.appendChild(foot);
-        syncExtraButtons(mes, foot);
+        mountButtonBar(mes, foot);
 
         // 滑动条：最后一条永远显示（右箭头=重 roll）；其他楼层只有多版本才显示；user 楼层不显示
         const isLast = Number(mesid) === ((ctx().chat?.length ?? 0) - 1);
@@ -2521,64 +2521,45 @@ function refreshSwipeLabels() {
     });
 }
 
-/** 酒馆 / 插件往 .mes_buttons 里塞的额外按钮（档案馆书签之类），我们那行把它镜像出来。
- *  .mes_buttons 被主题藏起来了，不镜像的话插件入口就等于消失了。 */
-const MES_BUTTON_HANDLED = [
+/** 把酒馆原生动作栏（.mes_buttons）整体搬进我们自己的底栏右侧。
+ *  这样任何插件往那栏里加的按钮（档案馆书签、翻译、别的扩展）都会自动出现，
+ *  不需要为某个插件单独写镜像代码。我们不要的原生按钮交给 CSS 隐藏。 */
+const MES_BUTTON_HIDDEN = [
     'mes_copy', 'mes_edit', 'mes_translate', 'mes_narrate', 'sd_message_gen',
     'mes_embed', 'mes_create_bookmark', 'mes_create_branch', 'mes_hide', 'mes_unhide',
-    'mes_buttons', 'mes_button',
+    'extraMesButtonsHint',
 ];
 
-function syncExtraButtons(mes, foot) {
+function mountButtonBar(mes, foot) {
     const tools = foot?.querySelector('.xhs-msg-tools');
     const bar = mes.querySelector('.mes_buttons');
     if (!tools || !bar) return;
-    const handled = MES_BUTTON_HANDLED;
-    const extras = [...bar.children].filter(btn => {
-        const cls = typeof btn.className === 'string' ? btn.className : '';
-        if (!cls) return false;
-        if ([...btn.classList].some(name => handled.includes(name))) return false;
-        return Boolean(btn.getAttribute('title') || btn.querySelector('i'));
-    });
 
-    // 先清掉已经不存在的镜像
-    tools.querySelectorAll('.xhs-msg-extra').forEach(node => {
-        if (!extras.some(btn => btn.className === node.dataset.mirror)) node.remove();
-    });
-
-    for (const btn of extras) {
-        const key = btn.className;
-        const iconClass = btn.querySelector('i')?.className || 'fa-regular fa-bookmark';
-        let mirror = [...tools.querySelectorAll('.xhs-msg-extra')].find(node => node.dataset.mirror === key);
-        if (!mirror) {
-            mirror = document.createElement('button');
-            mirror.className = 'xhs-msg-extra';
-            mirror.dataset.mirror = key;
-            mirror.addEventListener('click', event => {
-                event.stopPropagation();
-                btn.click();
-                setTimeout(() => syncExtraButtons(mes, foot), 320);
-            });
-            tools.insertBefore(mirror, tools.firstChild);
-        }
-        if (mirror.dataset.icon !== iconClass) {
-            mirror.dataset.icon = iconClass;
-            mirror.innerHTML = `<i class="${iconClass}"></i>`;
-        }
-        mirror.title = btn.getAttribute('title') || '';
+    if (!bar.classList.contains('xhs-native-bar')) {
+        bar.classList.add('xhs-native-bar');
+        // 我们不要的那几个原生按钮打上标记，交给 CSS 隐藏（插件按钮不会被标记，所以会保留）
+        MES_BUTTON_HIDDEN.forEach(name => {
+            bar.querySelectorAll(`.${name}`).forEach(node => node.classList.add('xhs-bar-hide'));
+        });
     }
+    // 让后加的插件按钮也算进来
+    [...bar.children].forEach(node => {
+        if ([...node.classList].some(name => MES_BUTTON_HIDDEN.includes(name))) node.classList.add('xhs-bar-hide');
+    });
+
+    if (bar.parentElement !== tools) tools.appendChild(bar);
 }
 
 /** 所有楼层补一遍（插件可能晚一步才注入按钮） */
-function syncAllExtraButtons() {
+function syncButtonBars() {
     document.querySelectorAll('#chat .mes').forEach(mes => {
-        syncExtraButtons(mes, mes.querySelector('.xhs-msg-foot'));
+        mountButtonBar(mes, mes.querySelector('.xhs-msg-foot'));
     });
 }
 
 // 调试入口（只在 URL 带 xhsdebug 时挂出去，平时不占全局）
 if (DEBUG) {
-    globalThis.__xhsDebug = { syncAllExtraButtons, decorateMessages, updateMode };
+    globalThis.__xhsDebug = { syncButtonBars, decorateMessages, updateMode };
 }
 
 /** 最后一楼下面的「查看被折叠的评论」 */
@@ -2804,7 +2785,7 @@ function updateMode() {
         syncChatbar();
         decorateMessages();
         decorateNoteImage();
-        syncAllExtraButtons();
+        syncButtonBars();
     }
     if (home) void refresh(!state.loaded);
 }
