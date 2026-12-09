@@ -2461,7 +2461,7 @@ function decorateMessages() {
         } else {
             foot.innerHTML = `<span class="xhs-msg-meta">
                     ${time ? `<span class="xhs-msg-time">${escapeHtml(time)}</span>` : ''}
-                    <span class="xhs-msg-id">#${escapeHtml(mesid)}</span>
+                    <button class="xhs-msg-id" data-xhs="floor-id" title="楼层号（档案馆改字等插件挂这里）">#${escapeHtml(mesid)}</button>
                     <button class="xhs-msg-reply" data-xhs="reply">回复</button>
                 </span>
                 <span class="xhs-msg-tools">
@@ -2697,8 +2697,9 @@ function openMessageMenu(mes) {
     for (const [label, icon, selector] of MSG_ACTIONS) {
         const target = mes.querySelector(selector);
         if (!target) continue;
-        // 隐藏/显示消息这类互斥按钮，只保留当前可用的那个
-        if (getComputedStyle(target).display === 'none') continue;
+        // 隐藏/显示消息这类互斥按钮，只保留当前可用的那个。
+        // 注意：被我们主题自己藏起来的按钮（.xhs-bar-hide）不能算「不可用」，否则整张菜单会空掉
+        if (!target.classList.contains('xhs-bar-hide') && getComputedStyle(target).display === 'none') continue;
         count += 1;
         const row = document.createElement('button');
         row.className = 'xhs-mm-item';

@@ -627,12 +627,12 @@ body.xhs #extensionsMenuButton::before {
 }
 
 /* 输入栏右侧那些酒馆原生小按钮（停止/继续/角色扮演/STscript）：
-   平时是隐藏的，一旦出现必须看得清 —— 之前 opacity 0.7 + 深灰，几乎看不见 */
+   平时是隐藏的，一旦出现必须看得清 —— 之前 opacity 0.7 + 深灰，几乎看不见。
+   这里不强制 display，显隐仍由酒馆自己控制 */
 body.xhs #rightSendForm > :not(#send_but) {
     opacity: 1 !important;
     min-width: 28px;
     min-height: 28px;
-    display: flex;
     align-items: center;
     justify-content: center;
     font-size: 16px;
