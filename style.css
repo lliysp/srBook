@@ -4414,3 +4414,1613 @@ body.xhs #xhs-app button {
         to { visibility: visible; }
     }
 }
+
+/* ============================================================
+   用户管理（manage.js）：用户列表 / 个人主页 / 评论 / 资料编辑
+   全部扁平：不要边框、不要阴影、不要滚动条，靠色块和间距分区
+   ============================================================ */
+
+@media (max-width: 768px) {
+    #xhs-people {
+        display: none;
+    }
+
+    body.xhs-people-open #xhs-people {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        /* 地址栏 / 软键盘弹出时 100vh 偏大，用 JS 量出来的可见高度兜住 */
+        height: var(--xhs-vh, 100vh);
+        z-index: 2147483000;
+        background: #fff;
+        color: #111;
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    #xhs-people [hidden] {
+        display: none !important;
+    }
+
+    #xhs-people .xhs-p-view {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        overflow: hidden;
+    }
+
+    /* ---------- 顶部条 ---------- */
+
+    #xhs-people .xhs-p-head {
+        flex: 0 0 auto;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 8px;
+        background: #fff;
+    }
+
+    #xhs-people .xhs-p-title {
+        flex: 1 1 auto;
+        text-align: center;
+        font-size: 17px;
+        font-weight: 600;
+        color: #111;
+    }
+
+    #xhs-people .xhs-p-icon {
+        flex: 0 0 auto;
+        width: 36px;
+        height: 36px;
+        border: 0;
+        background: none;
+        color: #333;
+        font-size: 17px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-icon.is-light {
+        color: #fff;
+    }
+
+    #xhs-people .xhs-p-icon.is-danger {
+        color: #ff2442;
+    }
+
+    /* 顶栏右侧的文字按钮（「完成」）：不能用 36px 的图标位，否则两个字会折行 */
+    #xhs-people .xhs-p-textbtn {
+        flex: 0 0 auto;
+        min-width: 44px;
+        height: 36px;
+        padding: 0 8px;
+        border: 0;
+        background: none;
+        color: #333;
+        font-size: 15px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    /* ---------- 推荐 / 关注 ---------- */
+
+    #xhs-people .xhs-p-tabs {
+        flex: 0 0 auto;
+        display: flex;
+        justify-content: center;
+        gap: 26px;
+        padding: 0 14px;
+    }
+
+    #xhs-people .xhs-p-tab {
+        position: relative;
+        border: 0;
+        background: none;
+        padding: 8px 0 10px;
+        font-size: 15px;
+        color: #999;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-tab.is-active {
+        color: #111;
+        font-weight: 600;
+    }
+
+    #xhs-people .xhs-p-tab.is-active::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: 2px;
+        width: 20px;
+        height: 3px;
+        margin-left: -10px;
+        border-radius: 2px;
+        background: #ff2442;
+    }
+
+    #xhs-people .xhs-p-tabs.is-profile {
+        gap: 0;
+        padding: 0 6px;
+        border-top: 1px solid #f0f0f0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    #xhs-people .xhs-p-tabs.is-profile .xhs-p-tab {
+        flex: 1 1 0;
+        text-align: center;
+        font-size: 14px;
+    }
+
+    /* ---------- 搜索 ---------- */
+
+    #xhs-people .xhs-p-search {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        margin: 6px 14px 2px;
+        padding: 0 12px;
+        border-radius: 17px;
+        background: #f5f5f5;
+        color: #9a9a9a;
+    }
+
+    #xhs-people .xhs-p-search input {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        background: none;
+        color: #111;
+        font-size: 13px;
+        outline: none;
+    }
+
+    #xhs-people .xhs-p-search input::placeholder {
+        color: #b0b0b0;
+    }
+
+    /* ---------- 文件夹 chips ---------- */
+
+    /* 文件夹 chips：滚动区 + 固定在右侧的下箭头 */
+    #xhs-people .xhs-p-chiprow {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px 6px;
+    }
+
+    #xhs-people .xhs-p-chips {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+
+    #xhs-people .xhs-p-chips::-webkit-scrollbar {
+        display: none;
+    }
+
+    #xhs-people .xhs-p-chip {
+        flex: 0 0 auto;
+        height: 30px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 15px;
+        background: #f5f5f5;
+        color: #555;
+        font-size: 13px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    /* 选中态用浅灰，不用黑色块 */
+    #xhs-people .xhs-p-chip.is-active {
+        background: #dcdcdc;
+        color: #111;
+        font-weight: 500;
+    }
+
+    #xhs-people .xhs-p-chip.is-add {
+        background: #fff0f2;
+        color: #ff2442;
+    }
+
+    #xhs-people .xhs-p-chip.is-more {
+        flex: 0 0 auto;
+        width: 34px;
+        padding: 0;
+    }
+
+    /* ---------- 计数 / 排序 ---------- */
+
+    #xhs-people .xhs-p-meta {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 14px;
+        font-size: 13px;
+        color: #666;
+    }
+
+    #xhs-people .xhs-p-sort {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 0;
+        background: none;
+        color: #666;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    /* ---------- 行 ---------- */
+
+    #xhs-people .xhs-p-rows {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 2px 14px 28px;
+        scrollbar-width: none;
+    }
+
+    #xhs-people .xhs-p-rows::-webkit-scrollbar {
+        display: none;
+    }
+
+    #xhs-people .xhs-p-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 0;
+        cursor: pointer;
+    }
+
+    /* 当前正在使用的设定：淡红底 + 名字加粗（不靠排序飞上去表达） */
+    #xhs-people .xhs-p-row.is-current {
+        margin: 0 -14px;
+        padding: 9px 14px;
+        background: #fff6f7;
+    }
+
+    #xhs-people .xhs-p-row.is-current .xhs-p-name {
+        font-weight: 600;
+    }
+
+    /* 群组行：没有头像就用图标占位 */
+    #xhs-people .xhs-p-avatar.is-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #f0f0f0;
+        color: #999;
+        font-size: 17px;
+    }
+
+    #xhs-people .xhs-p-avatar {
+        flex: 0 0 auto;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        object-fit: cover;
+        background: #eee;
+    }
+
+    #xhs-people .xhs-p-avatar.is-big {
+        width: 76px;
+        height: 76px;
+    }
+
+    #xhs-people .xhs-p-avatar.is-sm {
+        width: 32px;
+        height: 32px;
+    }
+
+    #xhs-people .xhs-p-main {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    #xhs-people .xhs-p-name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 15px;
+        color: #111;
+        min-width: 0;
+    }
+
+    /* 名字太长时只截断名字本身，「当前」小标不能被挤掉 */
+    #xhs-people .xhs-p-name-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #xhs-people .xhs-p-cur {
+        flex: 0 0 auto;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #fff0f2;
+        color: #ff2442;
+        font-size: 10px;
+        font-weight: 400;
+    }
+
+    #xhs-people .xhs-p-sub {
+        margin-top: 3px;
+        font-size: 12px;
+        color: #999;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #xhs-people .xhs-p-follow {
+        flex: 0 0 auto;
+        height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 14px;
+        background: #ff2442;
+        color: #fff;
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-follow.is-on {
+        background: #f5f5f5;
+        color: #999;
+    }
+
+    #xhs-people .xhs-p-more {
+        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        background: none;
+        color: #666;
+        font-size: 15px;
+        cursor: pointer;
+    }
+
+    /* ---------- 空态 / 提示 ---------- */
+
+    #xhs-people .xhs-p-empty {
+        padding: 96px 20px 0;
+        text-align: center;
+        color: #999;
+        font-size: 13px;
+    }
+
+    #xhs-people .xhs-p-empty i {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 26px;
+        color: #dcdcdc;
+    }
+
+    #xhs-people .xhs-p-empty p {
+        margin: 0;
+    }
+
+    #xhs-people .xhs-p-more-hint {
+        padding: 16px 0;
+        text-align: center;
+        font-size: 12px;
+        color: #bbb;
+    }
+
+    /* 列表末尾的占位：手机浏览器地址栏会压住最后一行，这里多留一截 */
+    #xhs-people .xhs-p-more-hint.is-end {
+        padding: 18px 0 calc(88px + env(safe-area-inset-bottom));
+    }
+
+    /* ---------- 个人主页 ---------- */
+
+    #xhs-people .xhs-p-hero {
+        position: relative;
+        flex: 0 0 auto;
+        min-height: 232px;
+        padding: 8px 18px 26px;
+        /* 默认底色偏深：这块的字是白的，浅底会糊成一片。
+           有背景图时 background-image 被换成照片，底色和下面那层渐变负责压暗 */
+        background: #575757 linear-gradient(155deg, #8d8d8d 0%, #626262 100%) center / cover no-repeat;
+        overflow: hidden;
+    }
+
+    #xhs-people .xhs-p-hero.has-bg::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.45) 100%);
+    }
+
+    #xhs-people .xhs-p-hero > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    #xhs-people .xhs-p-hero-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 44px;
+    }
+
+    #xhs-people .xhs-p-hero-head .xhs-p-icon.is-light {
+        color: #fff;
+    }
+
+    #xhs-people .xhs-p-edit-home {
+        height: 30px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 15px;
+        /* 半透明压在背景图上，字用白色 */
+        background: rgba(255, 255, 255, 0.2);
+        color: #fff;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    #xhs-people .xhs-p-hero-main {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 12px;
+    }
+
+    #xhs-people .xhs-p-hero-text {
+        min-width: 0;
+    }
+
+    #xhs-people .xhs-p-hero-name {
+        font-size: 20px;
+        font-weight: 700;
+        color: #fff;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #xhs-people .xhs-p-hero-id {
+        margin-top: 3px;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.82);
+    }
+
+    #xhs-people .xhs-p-stats {
+        display: flex;
+        align-items: baseline;
+        gap: 18px;
+        margin-top: 20px;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.8);
+    }
+
+    #xhs-people .xhs-p-stat {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 2px;
+    }
+
+    #xhs-people .xhs-p-stats b {
+        margin-right: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: #fff;
+    }
+
+    #xhs-people .xhs-p-sig {
+        margin: 10px 0 0;
+        font-size: 13px;
+        line-height: 1.55;
+        color: rgba(255, 255, 255, 0.94);
+        white-space: pre-wrap;
+    }
+
+    #xhs-people .xhs-p-sex {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 2px 9px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.22);
+        color: #fff;
+        font-size: 11px;
+    }
+
+    #xhs-people .xhs-p-tabbody {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 4px 14px 32px;
+        scrollbar-width: none;
+    }
+
+    #xhs-people .xhs-p-tabbody::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* ---------- 评论 ---------- */
+
+    #xhs-people .xhs-p-comment {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 0;
+    }
+
+    #xhs-people .xhs-p-comment-main {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    #xhs-people .xhs-p-comment-name {
+        font-size: 12px;
+        color: #999;
+    }
+
+    #xhs-people .xhs-p-comment-text {
+        margin: 4px 0 0;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #222;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    #xhs-people .xhs-p-comment-img {
+        display: block;
+        width: 58%;
+        margin-top: 8px;
+        border-radius: 8px;
+    }
+
+    #xhs-people .xhs-p-comment-quote {
+        margin: 8px 0 0;
+        padding: 0 0 0 9px;
+        border-left: 3px solid #e0e0e0;
+        background: none;
+        color: #888;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    #xhs-people .xhs-p-comment-src {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #9a9a9a;
+    }
+
+    #xhs-people .xhs-p-comment-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        /* 负数外扩到爱心那条线上（main 右侧还有 gap 10 + 爱心 15），让「编辑」和爱心右对齐 */
+        margin-right: -25px;
+        margin-top: 6px;
+        font-size: 11px;
+        color: #b5b5b5;
+    }
+
+    #xhs-people .xhs-p-comment-edit {
+        border: 0;
+        background: none;
+        color: #999;
+        font-size: 11px;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-comment-heart {
+        flex: 0 0 auto;
+        /* 和正文第一行对齐（上面是 12px 的名字行） */
+        margin-top: 21px;
+        color: #ccc;
+        font-size: 15px;
+    }
+
+    #xhs-people .xhs-p-add-comment {
+        display: block;
+        width: 100%;
+        height: 40px;
+        margin: 18px 0 6px;
+        border: 0;
+        border-radius: 20px;
+        background: #f5f5f5;
+        color: #666;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    /* ---------- 弹层 ---------- */
+
+    #xhs-people .xhs-p-sheet {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        height: var(--xhs-vh, 100vh);
+        z-index: 2147483200;
+    }
+
+    #xhs-people .xhs-p-mask {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.32);
+    }
+
+    #xhs-people .xhs-p-panel {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        max-height: calc(var(--xhs-vh, 100vh) * 0.84);
+        display: flex;
+        flex-direction: column;
+        border-radius: 16px 16px 0 0;
+        background: #fff;
+        overflow: hidden;
+    }
+
+    #xhs-people .xhs-p-sheet-head {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        height: 50px;
+        padding: 0 14px;
+        font-size: 15px;
+        color: #111;
+    }
+
+    #xhs-people .xhs-p-sheet-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 2px 14px 10px;
+        scrollbar-width: none;
+    }
+
+    #xhs-people .xhs-p-sheet-body::-webkit-scrollbar {
+        display: none;
+    }
+
+    #xhs-people .xhs-p-sheet-foot {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 10px 14px calc(16px + env(safe-area-inset-bottom));
+    }
+
+    #xhs-people .xhs-p-sheet-note {
+        margin: 6px 0;
+        padding: 0 4px;
+        font-size: 12px;
+        color: #999;
+    }
+
+    #xhs-people .xhs-p-confirm-text {
+        margin: 0;
+        padding: 4px 2px 14px;
+        font-size: 14px;
+        line-height: 1.65;
+        color: #333;
+    }
+
+    /* 世界书弹窗：单选 / 多选列表 */
+    #xhs-people .xhs-p-field-title {
+        margin: 14px 0 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #111;
+    }
+
+    #xhs-people .xhs-p-choices {
+        display: flex;
+        flex-direction: column;
+        padding: 4px 12px;
+        border-radius: 12px;
+        background: #f7f7f7;
+    }
+
+    #xhs-people .xhs-p-choice {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 0;
+        font-size: 14px;
+        color: #333;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-choice input {
+        flex: 0 0 auto;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: #ff2442;
+    }
+
+    /* 原生给 checkbox 上了深色底，这里改回浅灰描边 + 选中红勾 */
+    #xhs-people .xhs-p-choice input[type="checkbox"] {
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        border: 1.5px solid #cfcfcf !important;
+        border-radius: 5px !important;
+        background: #fff !important;
+        position: relative;
+    }
+
+    #xhs-people .xhs-p-choice input[type="checkbox"]:checked {
+        border-color: #ff2442 !important;
+        background: #ff2442 !important;
+    }
+
+    #xhs-people .xhs-p-choice input[type="checkbox"]:checked::after {
+        content: '';
+        position: absolute;
+        left: 5px;
+        top: 1px;
+        width: 4px;
+        height: 9px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    #xhs-people .xhs-p-choice span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #xhs-people .xhs-p-btn.is-primary {
+        background: #ff2442;
+        color: #fff;
+    }
+
+    #xhs-people .xhs-p-menu {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 0 0 8px;
+        background: #f2f2f2;
+    }
+
+    #xhs-people .xhs-p-menu-item {
+        width: 100%;
+        height: 48px;
+        border: 0;
+        background: #fff;
+        color: #333;
+        font-size: 15px;
+        text-align: left;
+        padding: 0 18px;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-menu-item.is-danger {
+        color: #ff2442;
+    }
+
+    #xhs-people .xhs-p-menu-item.is-active {
+        color: #ff2442;
+    }
+
+    #xhs-people .xhs-p-menu-item[disabled] {
+        color: #c8c8c8;
+    }
+
+    #xhs-people .xhs-p-folderrow {
+        display: flex;
+        align-items: center;
+        background: #fff;
+    }
+
+    /* 文件夹行右侧的重命名/删除：灰色，删除单独给红 */
+    #xhs-people .xhs-p-folderrow .xhs-p-icon {
+        color: #999;
+    }
+
+    #xhs-people .xhs-p-folderrow .xhs-p-icon.is-danger {
+        color: #ff2442;
+    }
+
+    #xhs-people .xhs-p-folderrow .xhs-p-menu-item {
+        flex: 1 1 auto;
+    }
+
+    /* ---------- 表单 ---------- */
+
+    #xhs-people .xhs-p-input,
+    #xhs-people .xhs-p-textarea {
+        width: 100%;
+        border: 0;
+        border-radius: 8px;
+        background: #f5f5f5;
+        color: #111;
+        font-size: 14px;
+        font-family: inherit;
+        outline: none;
+    }
+
+    #xhs-people .xhs-p-input {
+        height: 38px;
+        padding: 0 12px;
+    }
+
+    #xhs-people .xhs-p-textarea {
+        padding: 10px 12px;
+        line-height: 1.5;
+        resize: none;
+    }
+
+    #xhs-people .xhs-p-btn {
+        height: 36px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 18px;
+        background: #f5f5f5;
+        color: #333;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    /* ---------- 角色主页 ---------- */
+
+    #xhs-people .xhs-p-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    #xhs-people .xhs-p-actions .xhs-p-btn {
+        flex: 1 1 0;
+        height: 34px;
+        border-radius: 17px;
+        font-size: 13px;
+    }
+
+    #xhs-people .xhs-p-btn.is-on {
+        background: rgba(255, 255, 255, 0.22);
+        color: #fff;
+    }
+
+    #xhs-people .xhs-p-tabs.is-single {
+        justify-content: flex-start;
+    }
+
+    #xhs-people .xhs-p-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 10px 14px 40px;
+        scrollbar-width: none;
+    }
+
+    #xhs-people .xhs-p-scroll::-webkit-scrollbar {
+        display: none;
+    }
+
+    #xhs-people .xhs-p-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    #xhs-people .xhs-p-card {
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-card-cover {
+        position: relative;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #f2f2f2 center / cover no-repeat;
+        aspect-ratio: 4 / 5;
+    }
+
+    #xhs-people .xhs-p-card-cover img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    #xhs-people .xhs-p-card-title {
+        margin-top: 6px;
+        font-size: 13px;
+        color: #111;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #xhs-people .xhs-p-card-foot {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 4px;
+        font-size: 11px;
+        color: #999;
+    }
+
+    #xhs-people .xhs-p-card-foot span {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #xhs-people .xhs-p-card-foot i {
+        flex: 0 0 auto;
+        color: #ccc;
+    }
+
+    #xhs-people .xhs-p-avatar.is-tiny {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+    }
+
+    /* 群组编辑：直接把原生右面板提到最上层（不搬 DOM，搬了原生会挪回去） */
+    body.xhs-group-editor #rightNavHolder {
+        display: block !important;
+        visibility: visible !important;
+        z-index: 2147483000;
+    }
+
+    body.xhs-group-editor > .drawer-content.is-xhs-top {
+        display: block !important;
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        z-index: 2147483000 !important;
+        overflow: auto !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        padding: 52px 14px 24px !important;
+        background: #fff !important;
+    }
+
+    .xhs-group-editor-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 10px;
+        background: #fff;
+        border-bottom: 1px solid #eee;
+        z-index: 2147483001;
+    }
+
+    /* 开关：用原生管理用户/角色 */
+    .xhs-sb-switch {
+        flex: 0 0 auto;
+        margin-left: auto;
+        min-width: 34px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #ececec;
+        color: #888;
+        font-size: 11px;
+        line-height: 16px;
+        text-align: center;
+    }
+
+    .xhs-sb-switch.is-on {
+        background: #ffe3e6;
+        color: #e6364d;
+    }
+
+    .xhs-sb-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .xhs-group-editor-back {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 36px;
+        padding: 0 6px 0 2px;
+        border: 0;
+        background: none;
+        color: #333;
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    .xhs-group-editor-back i {
+        font-size: 18px;
+    }
+
+    /* 原生面板自带的「角色列表」图标按钮：编辑/新建页里用不着，收掉 */
+    body.xhs-group-editor > .drawer-content.is-xhs-top #rm_button_characters {
+        display: none !important;
+    }
+
+    .xhs-group-editor-bar strong {
+        flex: 0 1 auto;
+        font-size: 15px;
+        font-weight: 600;
+        color: #222;
+    }
+
+    .xhs-group-editor-pad {
+        flex: 1 1 auto;
+    }
+
+    #xhs-people .xhs-p-search-cancel {
+        flex: 0 0 auto;
+        border: 0;
+        background: none;
+        padding: 0 2px;
+        color: #666;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    /* 角色主页「笔记」：和首页卡片同一套类名和尺寸，只是作用域在本层 */
+    #xhs-people .xhs-feed {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    #xhs-people .xhs-feed .xhs-col {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    #xhs-people .xhs-feed .xhs-card {
+        margin: 0;
+        min-width: 0;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #xhs-people .xhs-feed .xhs-card:active {
+        opacity: .7;
+    }
+
+    #xhs-people .xhs-feed .xhs-cover {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #f2f2f2;
+    }
+
+    #xhs-people .xhs-feed .xhs-cover img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    #xhs-people .xhs-feed .xhs-cover-fallback {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 26px;
+        color: #c9c9c9;
+    }
+
+    #xhs-people .xhs-feed .xhs-cover:has(img) .xhs-cover-fallback {
+        display: none;
+    }
+
+    #xhs-people .xhs-feed .xhs-body {
+        padding: 8px 2px 2px;
+    }
+
+    #xhs-people .xhs-feed .xhs-title {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        font-size: 14px;
+        line-height: 1.35;
+        color: #111;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-feed .xhs-title span {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    #xhs-people .xhs-feed .xhs-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+    }
+
+    #xhs-people .xhs-feed .xhs-mini-avatar {
+        flex: 0 0 auto;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    #xhs-people .xhs-feed .xhs-who {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    #xhs-people .xhs-feed .xhs-who-name {
+        font-size: 12px;
+        color: #666;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #xhs-people .xhs-feed .xhs-who-time {
+        flex: 0 0 auto;
+        font-size: 11px;
+        color: #bbb;
+    }
+
+    #xhs-people .xhs-feed .xhs-fav {
+        flex: 0 0 auto;
+        border: 0;
+        background: none;
+        padding: 0;
+        color: #ccc;
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    /* 「笔记」右侧的搜索按钮 */
+    #xhs-people .xhs-p-tabs.is-single {
+        position: relative;
+    }
+
+    #xhs-people .xhs-p-tabsearch {
+        position: absolute;
+        right: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 0;
+        background: none;
+        padding: 6px;
+        color: #666;
+        font-size: 15px;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-btn.is-primary {
+        background: #ff2442;
+        color: #fff;
+    }
+
+    #xhs-people .xhs-p-btn.is-danger {
+        background: #fff0f2;
+        color: #ff2442;
+    }
+
+    #xhs-people .xhs-p-btn.is-ghost {
+        background: #fff;
+        color: #666;
+    }
+
+    #xhs-people .xhs-p-row2,
+    #xhs-people .xhs-p-row3 {
+        display: grid;
+        gap: 8px;
+        width: 100%;
+    }
+
+    #xhs-people .xhs-p-row2 {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    #xhs-people .xhs-p-row3 {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    #xhs-people .xhs-p-imgrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    #xhs-people .xhs-p-imgpreview {
+        height: 72px;
+        border-radius: 8px;
+    }
+
+    #xhs-people .xhs-p-form {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 6px 16px 30px;
+        scrollbar-width: none;
+    }
+
+    #xhs-people .xhs-p-form::-webkit-scrollbar {
+        display: none;
+    }
+
+    #xhs-people .xhs-p-form-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        color: #666;
+    }
+
+    #xhs-people .xhs-p-form-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    #xhs-people .xhs-p-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    #xhs-people .xhs-p-field > span {
+        font-size: 12px;
+        color: #999;
+    }
+
+    #xhs-people .xhs-p-form-note {
+        margin: 4px 0 0;
+        font-size: 12px;
+        color: #aaa;
+        line-height: 1.5;
+    }
+
+    /* ---------- 用户设定编辑页（原生右列搬进来重排） ---------- */
+
+    #xhs-people .xhs-p-head-pad {
+        flex: 0 0 auto;
+        width: 36px;
+    }
+
+    #xhs-people .xhs-p-editor-bar {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 2px 14px 0;
+    }
+
+    #xhs-people .xhs-p-editor-bar > strong {
+        font-size: 17px;
+        color: #111;
+    }
+
+    #xhs-people .xhs-p-editor-tools {
+        display: flex;
+        gap: 12px;
+    }
+
+    #xhs-people .xhs-p-editor-tools button {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: #666;
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-editor-back {
+        flex: 0 0 auto;
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 0;
+        background: none;
+        color: #666;
+        font-size: 13px;
+        padding: 8px 14px;
+        cursor: pointer;
+    }
+
+    #xhs-people .xhs-p-editor-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 0 14px 44px;
+        scrollbar-width: none;
+    }
+
+    #xhs-people .xhs-p-editor-body::-webkit-scrollbar {
+        display: none;
+    }
+
+    #xhs-people .xhs-p-curpersona {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 2px 0 12px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: #f5f5f5;
+        font-size: 13px;
+        color: #666;
+    }
+
+    #xhs-people .xhs-p-curpersona b {
+        color: #111;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 原生右列：去掉边框和底色，只留内容 */
+    #xhs-people .xhs-p-native-slot .persona_management_right_column {
+        width: 100% !important;
+        padding: 0 !important;
+    }
+
+    #xhs-people .xhs-p-native-slot .persona_management_current_persona > h4.standoutHeader {
+        display: none !important;
+    }
+
+    /* 「全局设置」这类 standoutHeader 去掉原生渐变条，改成普通小标题 */
+    #xhs-people .xhs-p-native-slot h4.standoutHeader {
+        margin: 16px 0 8px;
+        padding: 0;
+        border-radius: 0;
+        background: none !important;
+        color: #111;
+        font-size: 13px;
+        text-shadow: none;
+    }
+
+    #xhs-people .xhs-p-native-slot #your_name {
+        display: none !important;
+    }
+
+    #xhs-people .xhs-p-native-slot h4 {
+        margin: 16px 0 8px;
+        font-size: 13px;
+        color: #111;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona_controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+    }
+
+    #xhs-people .xhs-p-native-slot .persona_controls_buttons_block {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        flex: 0 0 auto !important;
+        gap: 6px !important;
+    }
+
+    #xhs-people .xhs-p-native-slot .persona_controls_buttons_block .menu_button {
+        width: 32px;
+        height: 32px;
+        margin: 0;
+        border: 0;
+        border-radius: 50%;
+        background: #f5f5f5;
+        color: #555;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #xhs-people .xhs-p-native-slot .persona_controls_buttons_block .menu_button.red_button {
+        background: #fff0f2 !important;
+        color: #ff2442 !important;
+    }
+
+    /* 插入位置：下拉占满一行，深度/角色并排 */
+    #xhs-people .xhs-p-native-slot .persona_management_description_position_container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona_description_position {
+        width: 100% !important;
+    }
+
+    /* 「更多…」吃掉剩下的宽度，保证图标行不折行 */
+    #xhs-people .xhs-p-native-slot #persona_controls > label {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        height: auto !important;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona-management-dropdown {
+        width: 100%;
+        height: 32px;
+        margin: 0;
+        border: 0;
+        border-radius: 16px;
+        background: #f5f5f5;
+        padding: 0 10px;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona_description {
+        width: 100%;
+        min-height: 120px;
+        border: 0;
+        border-radius: 10px;
+        background: #f5f5f5;
+        padding: 10px 12px;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona_description_position,
+    #xhs-people .xhs-p-native-slot #persona_depth_value,
+    #xhs-people .xhs-p-native-slot #persona_depth_role {
+        height: 34px;
+        border: 0;
+        border-radius: 8px;
+        background: #f5f5f5;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona_connections_buttons {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona_connections_buttons .menu_button {
+        height: 30px;
+        margin: 0;
+        border: 0;
+        border-radius: 15px;
+        background: #f5f5f5;
+        color: #555;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 12px;
+        font-size: 12px;
+    }
+
+    #xhs-people .xhs-p-native-slot #persona_connections_info_block,
+    #xhs-people .xhs-p-native-slot #persona_connections_list {
+        font-size: 12px;
+        color: #999;
+    }
+
+    #xhs-people .xhs-p-native-slot .checkbox_label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+        font-size: 13px;
+        color: #333;
+    }
+}
+
+/* 原生角色面板：去掉最近角色头像条和原生「返回列表」，换成我们自己的返回 */
+@media (max-width: 768px) {
+    body.xhs #HotSwapWrapper,
+    body.xhs #rightNavHolder #rm_button_characters {
+        display: none !important;
+    }
+
+    /* 绑定弹窗里的人设头像改圆：不限定容器 id，凡是人设头像列表都做成正方形再切圆 */
+    body.xhs .persona-list .avatar,
+    body.xhs .persona-list .avatar img,
+    body.xhs .persona-list img,
+    body.xhs .avatars_inline .avatar[data-type="persona"],
+    body.xhs .avatars_inline .avatar[data-type="persona"] img,
+    body.xhs #persona_connections_list .avatar,
+    body.xhs #persona_connections_list .avatar img,
+    body.xhs #persona_connections_list img {
+        width: 64px !important;
+        height: 64px !important;
+        aspect-ratio: 1 / 1 !important;
+        border-radius: 50% !important;
+        overflow: hidden !important;
+        background-size: cover !important;
+        background-position: center !important;
+        object-fit: cover !important;
+    }
+
+    body.xhs .persona-list .avatar img,
+    body.xhs .avatars_inline .avatar[data-type="persona"] img,
+    body.xhs #persona_connections_list img {
+        width: 100% !important;
+        height: 100% !important;
+    }
+
+    /* 「返回列表」：放在表单最上面，左对齐，上下留白，不做成按钮胶囊 */
+    body.xhs .xhs-char-back {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin: 16px 0 22px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #666;
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    body.xhs .xhs-char-back i {
+        font-size: 12px;
+    }
+}

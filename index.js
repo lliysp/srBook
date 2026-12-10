@@ -12,8 +12,9 @@
  *   - ☰ / ‹ 打开自绘侧栏（#xhs-sidebar），九个入口转发原生抽屉
  */
 
-const MODULE = 'xhs';
-const MOBILE_MQ = '(max-width: 768px)';
+import { initManage, openPeople, openPersonaProfile, openCharacters, closePeople, openNativeCharactersPanel, openNativePeoplePanel } from './manage.js';
+
+const MODULE = 'xhs';const MOBILE_MQ = '(max-width: 768px)';
 const PLACEHOLDER_TEXT = '良言一句三冬暖，恶语伤人六月寒';
 
 /** @type {{chats: any[], tab: 'following'|'discover', filter: string|null, loading: boolean, loaded: boolean, booted: boolean, observer: MutationObserver|null, frame: number}} */
@@ -260,6 +261,8 @@ function settings() {
     if (!s.limits || typeof s.limits !== 'object') {
         s.limits = { ...DEFAULT_LIMITS };
     }
+    // 开关：用户/角色 两个入口回退到原生面板（默认走自绘）
+    if (typeof s.useNativeManage !== 'boolean') s.useNativeManage = false;
     for (const tab of ['discover', 'following']) {
         const value = Number(s.limits[tab]);
         s.limits[tab] = Number.isFinite(value) && value >= 4 ? Math.min(60, Math.round(value)) : DEFAULT_LIMITS[tab];
@@ -566,8 +569,10 @@ function normalize(raw) {
     if (!character && !group) return null;
 
     const owner = raw.avatar || raw.group || '';
-    // 原生 data-file / openCharacterChat 要的都是「不带 .jsonl」的对话名
-    const chatId = String(raw.file_name || '').replace(/(\.jsonl)+$/i, '');
+    // 原生 data-file / openCharacterChat 要的都是「去掉最后一个 .jsonl」的对话名。
+    // 注意只能去一层：分支对话的真实文件名可能是 xxx.jsonl.jsonl，全去掉就会指向一个不存在的名字，
+    // 酒馆会照着这个名字新建一个对话文件。
+    const chatId = String(raw.file_name || '').replace(/\.jsonl$/i, '');
     const key = chatKey({ ...raw, chatId });
     const lastMes = typeof raw.last_mes === 'number'
         ? raw.last_mes
@@ -1066,7 +1071,8 @@ async function renameSavedChat(chat, value) {
             body: JSON.stringify({
                 is_group: chat.isGroup,
                 avatar_url: chat.group ? undefined : chat.avatar,
-                original_file: `${chat.chatId}.jsonl`,
+                // 和删除一样，用列表给的原始文件名，别自己拼（名字里可能本来就带 .jsonl）
+                original_file: chat.file || `${chat.chatId}.jsonl`,
                 renamed_file: `${next}.jsonl`,
             }),
         });
@@ -1096,19 +1102,53 @@ async function renameSavedChat(chat, value) {
     }
 }
 
-/** 删除存档：走原生 /api/chats/delete */
+/** 删除存档：角色走 /api/chats/delete，群聊走 /api/chats/group/delete（和原生 deleteGroupChat 一致） */
 async function deleteSavedChat(chat) {
     const c = ctx();
+
     if (chat.isGroup) {
-        globalThis.toastr?.warning?.('群聊存档请在「角色设定管理」里删除');
-        return false;
+        try {
+            const group = (c.groups || []).find(item => String(item.id) === String(chat.group));
+            const response = await fetch('/api/chats/group/delete', {
+                method: 'POST',
+                headers: c.getRequestHeaders(),
+                body: JSON.stringify({ id: chat.chatId }),
+            });
+            if (!response.ok) throw new Error(`group delete ${response.status}`);
+
+            // 群组自己那份 chats 列表也要同步，否则原生面板里还留着一条
+            if (group && Array.isArray(group.chats)) {
+                const index = group.chats.findIndex(name => String(name) === chat.chatId);
+                if (index >= 0) group.chats.splice(index, 1);
+                if (String(group.chat_id || '') === chat.chatId) {
+                    group.chat_id = group.chats[group.chats.length - 1] || '';
+                }
+            }
+
+            const store = settings();
+            delete store.favorites[chat.key];
+            delete store.chatPlaces[chat.key];
+            delete store.images[chat.key];
+            saveSettings();
+
+            state.loaded = false;
+            await refresh(true);
+            return true;
+        } catch (error) {
+            console.warn('[XHS] 删除群聊失败', error);
+            globalThis.toastr?.error?.('删除失败');
+            return false;
+        }
     }
+
     try {
         const response = await fetch('/api/chats/delete', {
             method: 'POST',
             headers: c.getRequestHeaders(),
             body: JSON.stringify({
-                chatfile: `${chat.chatId}.jsonl`,
+                // 优先用列表接口给的原始文件名：有些存档名字里本身就带 .jsonl（比如分支对话 xxx.jsonl.jsonl），
+                // 再用 chatId 拼一遍就对不上了，会导致删除失败
+                chatfile: chat.file || `${chat.chatId}.jsonl`,
                 avatar_url: chat.avatar,
             }),
         });
@@ -1791,8 +1831,9 @@ const SIDEBAR_GROUPS = [
         { drawer: 'extensions-settings-button', label: '扩展程序', icon: 'fa-cubes' },
     ],
     [
-        { drawer: 'persona-management-button', label: '用户设定管理', icon: 'fa-face-smile' },
-        { drawer: 'rightNavHolder', label: '角色设定管理', icon: 'fa-address-card' },
+        { people: true, label: '用户', icon: 'fa-face-smile' },
+        { characters: true, label: '角色', icon: 'fa-address-card' },
+        { nativeToggle: true, label: '用原生管理用户/角色', icon: 'fa-right-left' },
     ],
     [
         { sheet: 'look', label: '外观', icon: 'fa-palette' },
@@ -1859,9 +1900,10 @@ function buildSidebar() {
                 ${SIDEBAR_GROUPS.map(group => `
                     <section class="xhs-sb-card">
                         ${group.map(item => `
-                            <button class="xhs-sb-row" ${item.sheet ? `data-sheet="${item.sheet}"` : `data-drawer="${item.drawer}"`}>
+                            <button class="xhs-sb-row" ${item.sheet ? `data-sheet="${item.sheet}"` : item.people ? 'data-people="1"' : item.characters ? 'data-characters="1"' : item.groups ? 'data-groups="1"' : item.nativeToggle ? 'data-native-toggle="1"' : `data-drawer="${item.drawer}"`}>
                                 <i class="xhs-sb-ico fa-solid ${item.icon}"></i>
                                 <span class="xhs-sb-label">${escapeHtml(item.label)}</span>
+                                ${item.nativeToggle ? `<span class="xhs-sb-switch ${settings().useNativeManage ? 'is-on' : ''}">${settings().useNativeManage ? '开' : '关'}</span>` : ''}
                             </button>`).join('')}
                     </section>`).join('')}
             </nav>
@@ -1896,8 +1938,48 @@ function handleSidebarClick(event) {
         if (sheetRow.dataset.sheet === 'look') openLook();
         return;
     }
+    if (target.closest('[data-characters]')) {
+        closeSidebar();
+        if (settings().useNativeManage) openNativeCharactersPanel();
+        else openCharacters();
+        return;
+    }
+    // 开关：用户/角色 两个入口在「自绘」和「原生」之间切换
+    if (target.closest('[data-native-toggle]')) {
+        const store = settings();
+        store.useNativeManage = !store.useNativeManage;
+        saveSettings();
+        syncSidebar();
+        // 开关那行的文字要立刻变（syncSidebar 不重建行）
+        const sw = target.closest('[data-native-toggle]')?.querySelector('.xhs-sb-switch');
+        if (sw) {
+            sw.textContent = store.useNativeManage ? '开' : '关';
+            sw.classList.toggle('is-on', store.useNativeManage);
+        }
+        globalThis.toastr?.info?.(store.useNativeManage ? '已切到原生管理' : '已切回 srBook 管理');
+        return;
+    }
+    // 群组：直接开原生角色面板（入口在角色列表的 ⋯ 里）
+    if (target.closest('[data-groups]')) {
+        closeSidebar();
+        openNativeDrawer('rightNavHolder');
+        return;
+    }
+    // 用户管理（自绘的列表 / 主页，见 manage.js）
+    if (target.closest('[data-people]')) {
+        closeSidebar();
+        if (settings().useNativeManage) void openNativePeoplePanel();
+        else openPeople();
+        return;
+    }
+    // 侧栏底部的「当前 user」：直接进自己的主页
+    if (action === 'user') {
+        closeSidebar();
+        openPersonaProfile(currentUser().avatar);
+        return;
+    }
     const row = target.closest('[data-drawer]');
-    const drawerId = row?.dataset.drawer || (action === 'user' ? 'persona-management-button' : '');
+    const drawerId = row?.dataset.drawer || '';
     if (!drawerId) return;
     closeSidebar();
     openNativeDrawer(drawerId);
@@ -3004,6 +3086,7 @@ function updateMode() {
     if (lastMode && lastMode !== mode) {
         closeSidebar();
         closeOpenDrawer();
+        closePeople();
     }
     lastMode = mode;
     document.body.classList.toggle('xhs-home', home);
@@ -3172,6 +3255,12 @@ function boot() {
 
 function start() {
     const c = ctx();
+    // 用户管理（列表 / 主页 / 评论）挂在 manage.js，这里只做一次初始化
+    try {
+        initManage({ ctx, toastr: globalThis.toastr });
+    } catch (error) {
+        console.warn('[XHS] 用户管理初始化失败', error);
+    }
     // 4 秒揭幕兜底已经不在这里了：它紧跟在 mountSplash() 后面注册，更早、更可靠
     if (c.eventTypes?.APP_READY) {
         c.eventSource.on(c.eventTypes.APP_READY, boot);
