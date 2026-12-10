@@ -22,7 +22,7 @@ import { world_info, charSetAuxWorlds } from '../../../world-info.js';
 // 只把表单填成这个人，不动「当前角色」、也不加载聊天（原生导出，和世界书同一个思路）
 import { select_selected_character, setCharacterId, printCharacters } from '../../../../script.js';
 // 回退到原生用户面板时要先把人设列表渲染出来（面板一打开才有内容）
-import { getUserAvatars } from '../../../personas.js';
+import { getUserAvatars, setUserAvatar } from '../../../personas.js';
 // 群组编辑用原生面板，不自绘
 import { openGroupById } from '../../../group-chats.js';
 const STAT_LABELS = [
@@ -547,7 +547,7 @@ function ensureShell() {
 
 function openPeople() {
     if (!isMobile()) return;
-    if (document.body.classList.contains('xhs-group-editor')) closeNativePanel();
+    if (document.body.classList.contains('xhs-group-editor')) closeNativePanel({ silent: true });
     const node = ensureShell();
     if (!node) return;
     syncViewport();
@@ -567,7 +567,7 @@ function openPeople() {
 
 function closePeople() {
     opened = false;
-    if (document.body.classList.contains('xhs-group-editor')) closeNativePanel();
+    if (document.body.classList.contains('xhs-group-editor')) closeNativePanel({ silent: true });
     unmountNativeEditor();
     // 离开列表就等于离开了编辑页，把临时指过去的「当前角色」还原
     exitPeek();
@@ -1418,12 +1418,35 @@ function createPersona() {
 }
 
 /** 笔：进「用户设定管理」编辑页（自绘布局 + 原生右列整块复用） */
-function openNativeEditor(id) {
-    const target = id || currentPersonaId() || ui.profileId;
+async function openNativeEditor(id) {
+    const target = String(id || currentPersonaId() || ui.profileId || '');
     ui.editorId = target;
-    // 先让原生把这个人设选中，右列才会显示它的内容
-    const node = document.querySelector(`#user_avatar_block .avatar-container[data-avatar-id="${CSS.escape(target)}"]`);
-    if (node) node.click();
+    // 原生右列显示的是「当前选中的人设」，点列表里那一条才行；
+    // 列表没渲染时点不到，所以先让原生把用户列表画出来，再按 id 选中
+    const select = async () => {
+        await getUserAvatars(true, '');
+        const node = document.querySelector(`#user_avatar_block .avatar-container[data-avatar-id="${CSS.escape(target)}"]`);
+        if (node) {
+            node.click();
+            return true;
+        }
+        return false;
+    };
+    let ok = false;
+    try {
+        ok = await select();
+    } catch (error) {
+        console.warn('[XHS] 选中用户失败', error);
+    }
+    if (!ok && target) {
+        // 列表里还是没有这个人（比如分页没翻到），直接走原生 setUserAvatar
+        try {
+            await setUserAvatar(target, { navigateToCurrent: false });
+            ok = true;
+        } catch (error) {
+            console.warn('[XHS] setUserAvatar 失败', error);
+        }
+    }
     setView('editor');
     renderEditorPage();
 }
@@ -2075,7 +2098,7 @@ function renderCharacters() {
 async function openCharacters() {
     if (!isMobile()) return;
     // 群组编辑页开着就收掉，避免置顶的原生面板挡在别的页面上
-    if (document.body.classList.contains('xhs-group-editor')) closeNativePanel();
+    if (document.body.classList.contains('xhs-group-editor')) closeNativePanel({ silent: true });
     const node = ensureShell();
     if (!node) return;
     syncViewport();
@@ -2373,9 +2396,12 @@ function openCharMenu(id) {
 let groupPanelHost = null;
 // 挂载是分几次补的（0/400/1000/1800ms），关掉之后这些定时器不能再把面板挂回来
 let panelEpoch = 0;
+// 面板的「返回列表」该回到哪（角色编辑回角色列表、群组编辑回群组 tab）
+let panelBack = null;
 
-function mountNativePanel(title, panelSelector = '#rightNavHolder .drawer-content', { hideListIcon = true } = {}) {
+function mountNativePanel(title, panelSelector = '#rightNavHolder .drawer-content', { hideListIcon = true, back = null } = {}) {
     const epoch = ++panelEpoch;
+    panelBack = back;
     closePeople();
     document.body.classList.toggle('xhs-panel-edit', hideListIcon);
     let bar = document.querySelector('.xhs-group-editor-bar');
@@ -2414,7 +2440,13 @@ function mountNativePanel(title, panelSelector = '#rightNavHolder .drawer-conten
 /** 进入编辑：原生“选中群组”和“进入该群组”绑死，这里破例先选中；首次调用可能被原生挡回，失败就重试 */
 function openGroupEditor(gid) {
     const group = (ctx().groups || []).find(item => String(item.id) === String(gid));
-    mountNativePanel(group?.name || '群组');
+    mountNativePanel(group?.name || '群组', '#rightNavHolder .drawer-content', {
+        back: () => {
+            store().charTab = 'groups';
+            save();
+            void openCharacters();
+        },
+    });
     const panelMenuType = () => document.getElementById('right-nav-panel')?.dataset.menuType;
     void (async () => {
         for (let i = 0; i < 4; i++) {
@@ -2450,13 +2482,21 @@ async function openNativePeoplePanel() {
 
 /** 新建群组：直接用原生新建群组面板，保存交给它自己的按钮 */
 function openGroupCreate() {
-    mountNativePanel('新建群组');
+    mountNativePanel('新建群组', '#rightNavHolder .drawer-content', {
+        back: () => {
+            store().charTab = 'groups';
+            save();
+            void openCharacters();
+        },
+    });
     clickAllById('rm_button_group_chats');
     setTimeout(() => clickAllById('rm_button_group_chats'), 300);
 }
 
-function closeNativePanel() {
+function closeNativePanel({ silent = false } = {}) {
     panelEpoch++;   // 让还没执行的挂载定时器失效
+    const back = silent ? null : panelBack;
+    panelBack = null;
     const panel = document.body.querySelector(':scope > .drawer-content.is-xhs-top');
     if (panel) {
         panel.classList.remove('is-xhs-top');
@@ -2473,6 +2513,13 @@ function closeNativePanel() {
     document.body.classList.remove('xhs-group-editor');
     document.body.classList.remove('xhs-panel-edit');
     document.querySelector('.xhs-group-editor-bar')?.remove();
+    if (typeof back === 'function') {
+        try {
+            back();
+        } catch (error) {
+            console.warn('[XHS] 返回列表失败', error);
+        }
+    }
 }
 
 /** 群组 ⋯：只给四项，编辑用原生面板 */
@@ -2659,7 +2706,9 @@ async function openNativeCreate() {
         injectCharBack();
     } else {
         // 抽屉点不动：把原生面板挂到 body 上，页面内容还是原生的新建角色页
-        mountNativePanel('新建角色');
+        mountNativePanel('新建角色', '#rightNavHolder .drawer-content', {
+            back: () => { void openCharacters(); },
+        });
         await wait(120);
     }
     return true;
@@ -2729,7 +2778,9 @@ async function openNativeCharEditor(id) {
     }
 
     // 2) 原生右面板在主题里是藏着的，直接挂到 body 上（mountNativePanel 内部会先关我们的列表）
-    mountNativePanel(nameOfChar(id) || '角色');
+    mountNativePanel(nameOfChar(id) || '角色', '#rightNavHolder .drawer-content', {
+        back: () => { void openCharacters(); },
+    });
     await wait(120);
 }
 
