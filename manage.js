@@ -2374,9 +2374,10 @@ let groupPanelHost = null;
 // 挂载是分几次补的（0/400/1000/1800ms），关掉之后这些定时器不能再把面板挂回来
 let panelEpoch = 0;
 
-function mountNativePanel(title, panelSelector = '#rightNavHolder .drawer-content') {
+function mountNativePanel(title, panelSelector = '#rightNavHolder .drawer-content', { hideListIcon = true } = {}) {
     const epoch = ++panelEpoch;
     closePeople();
+    document.body.classList.toggle('xhs-panel-edit', hideListIcon);
     let bar = document.querySelector('.xhs-group-editor-bar');
     if (!bar) {
         bar = document.createElement('div');
@@ -2426,7 +2427,7 @@ function openGroupEditor(gid) {
 
 /** 开关：回退到原生角色管理（原生角色/群组列表，就在右面板里） */
 function openNativeCharactersPanel() {
-    mountNativePanel('角色管理');
+    mountNativePanel('角色管理', '#rightNavHolder .drawer-content', { hideListIcon: false });
     // 原生列表按钮：同 id 可能有多份，全点一遍
     clickAllById('rm_button_characters');
     setTimeout(() => clickAllById('rm_button_characters'), 300);
@@ -2444,7 +2445,7 @@ async function openNativePeoplePanel() {
     } catch (error) {
         console.warn('[XHS] 渲染原生人设列表失败', error);
     }
-    mountNativePanel('用户设定管理', '#PersonaManagement');
+    mountNativePanel('用户设定管理', '#PersonaManagement', { hideListIcon: false });
 }
 
 /** 新建群组：直接用原生新建群组面板，保存交给它自己的按钮 */
@@ -2470,6 +2471,7 @@ function closeNativePanel() {
     }
     groupPanelHost = null;
     document.body.classList.remove('xhs-group-editor');
+    document.body.classList.remove('xhs-panel-edit');
     document.querySelector('.xhs-group-editor-bar')?.remove();
 }
 
@@ -2952,6 +2954,14 @@ export function initManage(options = {}) {
     });
     watchNativePersonas();
     const c = ctx();
+    if (c.eventTypes?.CHARACTER_PAGE_LOADED) {
+        // 原生导入 / 删除 / 编辑角色之后，列表要自己刷新，不然得切页才看得到
+        c.eventSource.on(c.eventTypes.CHARACTER_PAGE_LOADED, () => {
+            if (opened && ui.view === 'characters') {
+                void refreshCharacters().then(() => renderCharacters()).catch(() => {});
+            }
+        });
+    }
     if (c.eventTypes?.PERSONA_CHANGED) {
         // 事件带的就是新的 avatarId，原生切换 / 我们自己的切换都会走到这里
         c.eventSource.on(c.eventTypes.PERSONA_CHANGED, id => {

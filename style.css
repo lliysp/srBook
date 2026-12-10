@@ -5487,8 +5487,8 @@ body.xhs #xhs-app button {
         font-size: 18px;
     }
 
-    /* 原生面板自带的「角色列表」图标按钮：编辑/新建页里用不着，收掉 */
-    body.xhs-group-editor > .drawer-content.is-xhs-top #rm_button_characters {
+    /* 原生面板自带的「角色列表」图标按钮：只在编辑/新建页里收掉，回退原生时保留 */
+    body.xhs-panel-edit > .drawer-content.is-xhs-top #rm_button_characters {
         display: none !important;
     }
 
