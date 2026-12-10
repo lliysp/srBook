@@ -4361,14 +4361,22 @@ body.xhs #xhs-app button {
     }
 
     /* 启动页（真实 DOM 节点 #xhs-splash，内联样式，挂在 body 里）
-       它存在期间，body 的其它子元素都藏起来，只剩这张白幕 */
+       它存在期间，body 的其它子元素都藏起来，只剩这张白幕。
+       8 秒硬超时兜底：扩展只跑了一半（加了 xhs-booting 却没揭幕）也能自己放行。
+       注意 visibility 这里不能带 !important —— 带了的声明会盖过动画，兜底就失效了。 */
     html.xhs-booting body > :not(#xhs-splash),
     body.xhs-splashing > :not(#xhs-splash) {
-        visibility: hidden !important;
+        visibility: hidden;
+        animation: xhs-splash-release 0s linear 8s forwards;
     }
 
     body.xhs-splashing > #xhs-splash {
         visibility: visible !important;
+    }
+
+    /* 启动页节点本身：visibility 被上面那条 !important 占着，改用 opacity 自毁 */
+    #xhs-splash {
+        animation: xhs-splash-out-opacity 0s linear 8s forwards;
     }
 
     /* 酒馆的加载齿轮是个 popup，会浮在白幕上面，启动页期间一起收掉 */
@@ -4388,5 +4396,21 @@ body.xhs #xhs-app button {
         height: 100vh;
         z-index: 2147483647;
         background: #fff url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTAiIGhlaWdodD0iODQ0Ij48cmVjdCB3aWR0aD0iMzkwIiBoZWlnaHQ9Ijg0NCIgZmlsbD0iI2ZmZmZmZiIvPjx0ZXh0IHg9IjE5NSIgeT0iNDIyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iUGluZ0ZhbmcgU0MsTWljcm9zb2Z0IFlhSGVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iNDQiIGZvbnQtd2VpZ2h0PSI4MDAiIGxldHRlci1zcGFjaW5nPSIxIiBmaWxsPSIjZmYyNDQyIj5zckJvb2s8L3RleHQ+PC9zdmc+") center / contain no-repeat;
+        /* 8 秒硬超时：正常路径由 xhs-ready 揭幕，这条只在扩展卡死时才轮到 */
+        animation: xhs-splash-out 0s linear 8s forwards;
+    }
+
+    /* ---------- 启动页硬超时兜底（三层：白幕 / 被藏的原生界面 / DOM 节点） ---------- */
+    @keyframes xhs-splash-out {
+        to { opacity: 0; visibility: hidden; }
+    }
+
+    @keyframes xhs-splash-out-opacity {
+        to { opacity: 0; pointer-events: none; }
+    }
+
+    /* 只动 visibility：动画优先级高于普通声明，能压过同名的 visibility: hidden */
+    @keyframes xhs-splash-release {
+        to { visibility: visible; }
     }
 }

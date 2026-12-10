@@ -98,13 +98,19 @@ function liftoffSplash() {
 
 /* 这段 CSS 会写进「用户设置 → 自定义 CSS」。它由酒馆在加载设置时就应用（比扩展更早），
  * 所以原生界面刚被酒馆 loader 揭开的那一瞬间就已经被白幕盖住，中间不会露出原版顶栏。 */
-const EARLY_SPLASH_MARK = '/* srBook-early-splash-v6 */';
+const EARLY_SPLASH_MARK = '/* srBook-early-splash-v7 */';
 // base64 的 SVG：白底 + srBook 字标（inline SVG 的 url 编码在某些内核里不渲染，base64 稳）
 const EARLY_SPLASH_SVG_B64 = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTAiIGhlaWdodD0iODQ0Ij48cmVjdCB3aWR0aD0iMzkwIiBoZWlnaHQ9Ijg0NCIgZmlsbD0iI2ZmZmZmZiIvPjx0ZXh0IHg9IjE5NSIgeT0iNDIyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iUGluZ0ZhbmcgU0MsTWljcm9zb2Z0IFlhSGVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iNDQiIGZvbnQtd2VpZ2h0PSI4MDAiIGxldHRlci1zcGFjaW5nPSIxIiBmaWxsPSIjZmYyNDQyIj5zckJvb2s8L3RleHQ+PC9zdmc+';
+// 两条硬超时：白幕 5 秒自毁、被藏起来的原生界面 8 秒恢复。
+// 只开主题不开扩展时，xhs-ready 永远不会来，全靠这两条把人放出来。
 const EARLY_SPLASH_CSS = `${EARLY_SPLASH_MARK}
 @media (max-width: 768px) {
     html:not(.xhs-ready) body { background: #fff !important; }
-    html:not(.xhs-ready) body > :not(#xhs-splash) { visibility: hidden !important; }
+    html.xhs-booting:not(.xhs-ready) body > :not(#xhs-splash) {
+        /* 不能写 !important：!important 的声明会盖过 @keyframes，8 秒兜底就失效了 */
+        visibility: hidden;
+        animation: xhs-splash-release 0s linear 8s forwards;
+    }
     html:not(.xhs-ready)::before {
         content: "";
         position: fixed;
@@ -114,6 +120,13 @@ const EARLY_SPLASH_CSS = `${EARLY_SPLASH_MARK}
         height: 100vh;
         z-index: 2147483647;
         background: #fff url("data:image/svg+xml;base64,${EARLY_SPLASH_SVG_B64}") center / contain no-repeat;
+        animation: xhs-splash-out 0s linear 5s forwards;
+    }
+    @keyframes xhs-splash-out {
+        to { opacity: 0; visibility: hidden; }
+    }
+    @keyframes xhs-splash-release {
+        to { visibility: visible; }
     }
 }`;
 
@@ -138,6 +151,9 @@ function ensureEarlySplashCss() {
 
 
 mountSplash();
+// 兜底计时器紧跟挂载注册：本文件后面的顶层代码只要有一行抛错，start() 里那个
+// 4 秒计时器就永远不会注册，启动页会永久停留。放这里才是真正的兜底。
+setTimeout(liftoffSplash, 4000);
 
 
 /** ST 给扩展样式不带版本号，浏览器会缓存旧 CSS；这里强制拉一次新的 */
@@ -3156,9 +3172,7 @@ function boot() {
 
 function start() {
     const c = ctx();
-    // 兜底：万一本脚本没跑到 boot（接口挂了 / 报错），4 秒后也要把启动页揭掉，
-    // 不能让人对着 logo 干瞪眼
-    setTimeout(liftoffSplash, 4000);
+    // 4 秒揭幕兜底已经不在这里了：它紧跟在 mountSplash() 后面注册，更早、更可靠
     if (c.eventTypes?.APP_READY) {
         c.eventSource.on(c.eventTypes.APP_READY, boot);
     }
