@@ -28,6 +28,8 @@ const state = {
     booted: false,
     observer: null,
     frame: 0,
+    charWait: 0,      // 等 characters 加载的重试次数（见 refresh）
+    charTimer: 0,
 };
 
 // 记住上次待的 tab：从聊天退出来回到原来那一页，而不是每次都跳「关注」
@@ -619,6 +621,15 @@ async function loadChats() {
 
 async function refresh(force = false) {
     if (state.loading) return;
+    // 首页现在可能在酒馆把 characters 拉下来之前就切过来了（关对话那一刻就切）。
+    // 那时 normalize() 找不到角色，所有对话都会被过滤成空数组；这个空结果一旦被缓存，
+    // 之后就不会再拉。所以先等角色列表到位，最多等 8 秒。
+    if (!(ctx().characters || []).length && state.charWait < 20) {
+        state.charWait += 1;
+        clearTimeout(state.charTimer);
+        state.charTimer = setTimeout(() => { void refresh(true); }, 400);
+        return;
+    }
     if (state.loaded && !force) {
         render();
         return;
@@ -627,6 +638,7 @@ async function refresh(force = false) {
     try {
         state.chats = await loadChats();
         state.loaded = true;
+        state.charWait = 0;
         pruneFavorites();
         // 新用户没有收藏时，直接落到「发现」，避免首屏空白
         if (favoriteCount() === 0 && state.tab === 'following') state.tab = 'discover';
@@ -3077,9 +3089,21 @@ function onMessageToolClick(event) {
     }
 }
 
+/** 原生的 ☰ 三线菜单（#options）靠「点外面」关闭，而那套判断用的是 :hover —— 触屏上会粘住，
+ *  关掉对话后它就一直挂在新页面上闪。换页时用原生按钮点一下，内部可见状态才对得上。 */
+function closeNativeOptionsMenu() {
+    const menu = document.getElementById('options');
+    if (!menu || getComputedStyle(menu).display === 'none') return;
+    document.getElementById('options_button')?.click();
+}
+
 function updateMode() {
-    const home = isMobile() && Boolean(document.querySelector('#chat .welcomePanel'));
     const c = ctx();
+    const welcome = Boolean(document.querySelector('#chat .welcomePanel'));
+    // 关掉对话的瞬间 welcomePanel 还没画出来，中间会有一帧「既不是首页也不是聊天」——
+    // 那一帧露出来的就是原生白页（有时候 ☰ 菜单还开着）。聊天为空就直接当首页。
+    const emptyChat = !c.chatId && !document.querySelector('#chat .mes');
+    const home = isMobile() && (welcome || emptyChat);
     const chatOpen = isMobile() && !home && Boolean(c.chatId || document.querySelector('#chat .mes'));
     // 换页（首页 ↔ 聊天）时不要把抽屉/侧栏留在新页面上
     const mode = home ? 'home' : (chatOpen ? 'chat' : 'other');
@@ -3087,6 +3111,7 @@ function updateMode() {
         closeSidebar();
         closeOpenDrawer();
         closePeople();
+        closeNativeOptionsMenu();
     }
     lastMode = mode;
     document.body.classList.toggle('xhs-home', home);

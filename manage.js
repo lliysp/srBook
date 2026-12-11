@@ -25,6 +25,8 @@ import { select_selected_character, setCharacterId, printCharacters } from '../.
 import { getUserAvatars, setUserAvatar } from '../../../personas.js';
 // 群组编辑用原生面板，不自绘
 import { openGroupById } from '../../../group-chats.js';
+// 角色标签：调原生导出，写 tag_map 的同时它自己会 saveSettings + 重画原生列表
+import { addTagsToEntity, removeTagFromEntity } from '../../../tags.js';
 const STAT_LABELS = [
     ['follow', '关注'],
     ['fans', '粉丝'],
@@ -1418,37 +1420,46 @@ function createPersona() {
 }
 
 /** 笔：进「用户设定管理」编辑页（自绘布局 + 原生右列整块复用） */
+let editorOpening = false;
+
 async function openNativeEditor(id) {
-    const target = String(id || currentPersonaId() || ui.profileId || '');
-    ui.editorId = target;
-    // 原生右列显示的是「当前选中的人设」，点列表里那一条才行；
-    // 列表没渲染时点不到，所以先让原生把用户列表画出来，再按 id 选中
-    const select = async () => {
-        await getUserAvatars(true, '');
-        const node = document.querySelector(`#user_avatar_block .avatar-container[data-avatar-id="${CSS.escape(target)}"]`);
-        if (node) {
-            node.click();
-            return true;
-        }
-        return false;
-    };
-    let ok = false;
+    // 连点：第一次还在等 getUserAvatars，第二次直接忽略（否则会重绘一次编辑页）
+    if (editorOpening) return;
+    editorOpening = true;
     try {
-        ok = await select();
-    } catch (error) {
-        console.warn('[XHS] 选中用户失败', error);
-    }
-    if (!ok && target) {
-        // 列表里还是没有这个人（比如分页没翻到），直接走原生 setUserAvatar
+        const target = String(id || currentPersonaId() || ui.profileId || '');
+        ui.editorId = target;
+        // 原生右列显示的是「当前选中的人设」，点列表里那一条才行；
+        // 列表没渲染时点不到，所以先让原生把用户列表画出来，再按 id 选中
+        const select = async () => {
+            await getUserAvatars(true, '');
+            const node = document.querySelector(`#user_avatar_block .avatar-container[data-avatar-id="${CSS.escape(target)}"]`);
+            if (node) {
+                node.click();
+                return true;
+            }
+            return false;
+        };
+        let ok = false;
         try {
-            await setUserAvatar(target, { navigateToCurrent: false });
-            ok = true;
+            ok = await select();
         } catch (error) {
-            console.warn('[XHS] setUserAvatar 失败', error);
+            console.warn('[XHS] 选中用户失败', error);
         }
+        if (!ok && target) {
+            // 列表里还是没有这个人（比如分页没翻到），直接走原生 setUserAvatar
+            try {
+                await setUserAvatar(target, { navigateToCurrent: false });
+                ok = true;
+            } catch (error) {
+                console.warn('[XHS] setUserAvatar 失败', error);
+            }
+        }
+        setView('editor');
+        renderEditorPage();
+    } finally {
+        editorOpening = false;
     }
-    setView('editor');
-    renderEditorPage();
 }
 
 /** 原生右列里已经带着改名 / 换图 / 复制 / 删除 / 描述 / 位置 / 链接 / 全局设置的全部逻辑，
@@ -1458,6 +1469,9 @@ let editorHost = null;
 function renderEditorPage() {
     const view = viewNode('editor');
     if (!view) return;
+    // 重建 innerHTML 会把挂在容器里的原生右列一起删掉（真实节点，删了就找不回来，
+    // 之后每次进编辑都是白屏）——所以先把它还回原位，重建完再搬进来
+    unmountNativeEditor();
     const name = nameOf(ui.editorId || currentPersonaId());
     view.innerHTML = `
         <header class="xhs-p-head">
@@ -1580,17 +1594,18 @@ async function onClick(event) {
             void openNativeCharEditor(actNode.dataset.cid);
             return;
         }
+        case 'c-tags': openTagPick(actNode.dataset.cid); return;
+        case 'tag-toggle': toggleCharacterTag(actNode.dataset.cid, actNode.dataset.tag, actNode); return;
+        case 'tag-manage': openNativeTagManager(actNode.closest('.xhs-p-sheet')?.dataset.cid || ''); return;
         case 'c-rename': void renameCharacter(actNode.dataset.cid); return;
         case 'c-copy': void duplicateCharacter(actNode.dataset.cid); return;
         case 'c-export': void exportCharacter(actNode.dataset.cid); return;
         case 'c-world': openWorldSheet(actNode.dataset.cid); return;
         case 'c-switch': {
             closeSheet('menu');
-            if (selectCharacter(actNode.dataset.cid)) toast('success', `已切换到 ${nameOfChar(actNode.dataset.cid)}`);
-            else toast('error', '切换失败，请用原生面板');
+            void openLatestChat(actNode.dataset.cid);
             return;
         }
-        case 'c-chats': openCharChats(actNode.dataset.cid); return;
         case 'c-delete': void deleteCharacter(actNode.dataset.cid); return;
         case 'world-set': void applyPrimaryWorld(actNode.dataset.cid, actNode.dataset.world || ''); return;
         case 'world-save': void saveWorldSheet(); return;
@@ -1610,10 +1625,25 @@ async function onClick(event) {
             if (toggleCharacterFav(ui.profileId)) renderCharProfile();
             return;
         }
-        case 'char-profile-dm': void sendMessageTo(ui.profileId); return;
+        case 'char-profile-dm': void openLatestChat(ui.profileId); return;
         case 'char-note-new': openCharNote(''); return;
         case 'char-note-save': saveCharNote(); return;
         case 'char-note-del': deleteCharNote(); return;
+        case 'char-note-img': {
+            syncNoteDraft();
+            const data = await pickImage();
+            if (!data || !ui.noteDraft) return;
+            ui.noteDraft.img = data;
+            renderCharNoteSheet();
+            return;
+        }
+        case 'char-note-img-clear': {
+            syncNoteDraft();
+            if (!ui.noteDraft) return;
+            ui.noteDraft.img = '';
+            renderCharNoteSheet();
+            return;
+        }
         case 'char-note-search': {
             ui.charNoteSearch = !ui.charNoteSearch;
             if (!ui.charNoteSearch) ui.charNoteQuery = '';
@@ -2108,10 +2138,15 @@ async function openCharacters() {
     ui.view = 'characters';
     ui.shown = PAGE_SIZE;
     ui.charQuery = '';
+    // 先切到角色面板、用手上的数据画一版：await 期间界面还停在上一页（用户列表），
+    // 就是「点角色先跳到用户」那 0.5s 的来源
+    setView('characters');
+    renderCharacters();
     // 原生那边的收藏 / 改名是在保存时才落库，进列表前先拉一次，保证「关注」和原生星星一致
     await refreshCharacters();
     await ensureCharStats();
-    setView('characters');
+    // 这期间可能已经点进角色主页 / 关掉了列表，别再盖回去
+    if (!opened || ui.view !== 'characters') return;
     renderCharacters();
 }
 
@@ -2127,23 +2162,32 @@ async function charChats(id) {
         });
         const list = await response.json();
         if (!Array.isArray(list)) return [];
+        // last_mes 有两种形态：毫秒数和 ISO 日期字符串，直接 Number() 会把字符串算成 0，
+        // 排序就失效了（结果「进入聊天」打开的是列表里第一条，不一定是新的）
+        const stamp = value => {
+            if (typeof value === 'number') return value;
+            const parsed = Date.parse(String(value || ''));
+            return Number.isNaN(parsed) ? 0 : parsed;
+        };
         return list
             .filter(item => item && item.file_name)
-            .sort((a, b) => (Number(b.last_mes) || 0) - (Number(a.last_mes) || 0));
+            .sort((a, b) => stamp(b.last_mes) - stamp(a.last_mes));
     } catch {
         return [];
     }
 }
 
-/** 发私信：有历史就打开最近一次，没有就新建 */
-async function sendMessageTo(id) {
+/** 进聊天：直接打开「最近一次」对话（按 last_mes 排，和首页那张卡一致）。
+ *  不用 selectCharacterById —— 它开的是角色卡上记的「上次打开过的那条」，
+ *  经常是一条旧对话，跟「最新」不是一回事。没有对话才走原生新建。 */
+async function openLatestChat(id) {
     const chats = await charChats(id);
     if (!selectCharacter(id)) {
-        toast('error', '切换角色失败');
+        toast('error', '进入聊天失败，请用原生面板');
         return;
     }
     if (chats.length) {
-        // 同上：只去掉一层 .jsonl，别直接拿 file_name 去开
+        // 只去掉一层 .jsonl，别直接拿 file_name 去开
         ctx().openCharacterChat?.(String(chats[0].file_name || '').replace(/\.jsonl$/i, ''));
         return;
     }
@@ -2175,8 +2219,25 @@ function charNotesOf(id) {
 
 function openCharNote(noteId) {
     const note = noteId ? charNotesOf(ui.profileId).find(item => item.id === noteId) : null;
-    ui.noteDraft = { id: note?.id || '', title: note?.title || '', text: note?.text || '' };
+    ui.noteDraft = {
+        id: note?.id || '',
+        title: note?.title || '',
+        text: note?.text || '',
+        img: note?.img || '',
+        likes: Number(note?.likes) || 0,
+    };
     renderCharNoteSheet();
+}
+
+/** 编辑配图时会重绘弹层，先把已经打好的字收进 draft，别丢掉 */
+function syncNoteDraft() {
+    const draft = ui.noteDraft;
+    const sheet = shell?.querySelector('.xhs-p-sheet[data-sheet="note-edit"]');
+    if (!draft || !sheet) return;
+    draft.title = String(sheet.querySelector('[data-role="n-title"]')?.value || '');
+    draft.text = String(sheet.querySelector('[data-role="n-text"]')?.value || '');
+    const likes = sheet.querySelector('[data-role="n-likes"]');
+    if (likes) draft.likes = Math.max(0, Math.min(9999999, Number(likes.value) || 0));
 }
 
 function renderCharNoteSheet() {
@@ -2191,7 +2252,17 @@ function renderCharNoteSheet() {
             <label class="xhs-p-field"><span>标题</span>
                 <input class="xhs-p-input" data-role="n-title" type="text" maxlength="40" value="${escapeHtml(draft.title)}" placeholder="起个标题" autocomplete="off"></label>
             <label class="xhs-p-field"><span>正文</span>
-                <textarea class="xhs-p-input" data-role="n-text" rows="6" placeholder="写点什么">${escapeHtml(draft.text)}</textarea></label>
+                <textarea class="xhs-p-input" data-role="n-text" rows="5" placeholder="写点什么">${escapeHtml(draft.text)}</textarea></label>
+            <div class="xhs-p-field"><span>配图</span>
+                <div class="xhs-p-imgrow">
+                    ${draft.img
+                        ? `<img class="xhs-p-imgpreview" src="${escapeHtml(draft.img)}" alt="">
+                           <button class="xhs-p-btn" data-act="char-note-img-clear">移除配图</button>`
+                        : '<button class="xhs-p-btn" data-act="char-note-img">添加配图</button>'}
+                </div>
+            </div>
+            <label class="xhs-p-field"><span>爱心数</span>
+                <input class="xhs-p-input" data-role="n-likes" type="number" min="0" max="9999999" step="1" value="${Number(draft.likes) || 0}"></label>
         </div>
         <footer class="xhs-p-sheet-foot">
             ${draft.id ? '<button class="xhs-p-btn is-danger" data-act="char-note-del">删除</button>' : ''}
@@ -2203,22 +2274,26 @@ function renderCharNoteSheet() {
 function saveCharNote() {
     const draft = ui.noteDraft;
     if (!draft) return;
-    const sheet = shell?.querySelector('.xhs-p-sheet[data-sheet="note-edit"]');
-    const title = String(sheet?.querySelector('[data-role="n-title"]')?.value || '').trim();
-    const text = String(sheet?.querySelector('[data-role="n-text"]')?.value || '').trim();
-    if (!title && !text) {
+    syncNoteDraft();
+    const title = String(draft.title || '').trim();
+    const text = String(draft.text || '').trim();
+    if (!title && !text && !draft.img) {
         toast('warning', '写点东西再保存');
         return;
     }
     const notes = charNoteStore(ui.profileId);
+    const img = draft.img || '';
+    const likes = Math.max(0, Math.min(9999999, Number(draft.likes) || 0));
     if (draft.id) {
         const note = notes.find(item => item.id === draft.id);
         if (note) {
             note.title = title;
             note.text = text;
+            note.img = img;
+            note.likes = likes;
         }
     } else {
-        notes.unshift({ id: `note_${Date.now()}`, title, text, at: Date.now() });
+        notes.unshift({ id: `note_${Date.now()}`, title, text, img, likes, at: Date.now() });
     }
     ui.noteDraft = null;
     save();
@@ -2289,11 +2364,13 @@ function renderCharProfile() {
 
     // 卡片 markup 和首页完全一致（.xhs-card / .xhs-cover / .xhs-title / .xhs-meta）
     const cardOf = note => {
+        const likes = Number(note.likes) || 0;
+        // 有配图就用配图当封面；没有就按「文字笔记」排版，别再拿角色头像冒充笔记图
+        const cover = note.img
+            ? `<div class="xhs-cover"><img src="${escapeHtml(note.img)}" alt="" loading="lazy"></div>`
+            : `<div class="xhs-cover is-text"><span class="xhs-cover-text">${escapeHtml(note.title || note.text || '无标题')}</span></div>`;
         return `<article class="xhs-card" data-note="${escapeHtml(note.id)}">
-            <div class="xhs-cover">
-                <img src="${thumb}" alt="" loading="lazy">
-                <span class="xhs-cover-fallback">${escapeHtml(character.name.slice(0, 1))}</span>
-            </div>
+            ${cover}
             <div class="xhs-body">
                 <button class="xhs-title"><span>${escapeHtml(note.title || '无标题')}</span></button>
                 <div class="xhs-meta">
@@ -2302,7 +2379,7 @@ function renderCharProfile() {
                         <span class="xhs-who-name">${escapeHtml(character.name)}</span>
                         <small class="xhs-who-time">${escapeHtml(timeText(note.at || 0))}</small>
                     </div>
-                    <button class="xhs-fav" title="收藏"><i class="fa-regular fa-heart"></i></button>
+                    <span class="xhs-p-note-like"><i class="fa-regular fa-heart"></i>${escapeHtml(formatCount(likes))}</span>
                 </div>
             </div>
         </article>`;
@@ -2368,17 +2445,105 @@ function renderCharProfile() {
     }
 }
 
+/** 标签选择弹层里的一行：点一下即时写进 tag_map，不关弹层，可以连着点几个 */
+function tagPickRows(id) {
+    const tags = nativeTags();
+    const map = tagMapOf();
+    const assigned = (Array.isArray(map[id]) ? map[id] : []).map(String);
+    if (!tags.length) {
+        return '<div class="xhs-p-empty"><i class="fa-solid fa-tags"></i><p>还没有标签，点右上角去创建</p></div>';
+    }
+    return tags.map(tag => {
+        const on = assigned.includes(String(tag.id));
+        const color = tag.color || '#d9d9d9';
+        return `<button class="xhs-p-tagrow ${on ? 'is-on' : ''}" data-act="tag-toggle"
+            data-cid="${escapeHtml(id)}" data-tag="${escapeHtml(tag.id)}">
+            <span class="xhs-p-tagdot" style="background:${escapeHtml(color)}"></span>
+            <span class="xhs-p-tagname">${escapeHtml(tag.name)}</span>
+            <i class="fa-solid fa-check xhs-p-tagcheck"></i>
+        </button>`;
+    }).join('');
+}
+
+function openTagPick(id) {
+    const node = openSheet('tag-pick', `
+        <header class="xhs-p-sheet-head">
+            <strong>选择标签</strong>
+            <span class="xhs-p-head-pad"></span>
+            <button class="xhs-p-icon" data-act="tag-manage" title="管理标签"><i class="fa-solid fa-tags"></i></button>
+            <button class="xhs-p-icon" data-act="close-sheet"><i class="fa-solid fa-xmark"></i></button>
+        </header>
+        <div class="xhs-p-sheet-body">
+            <div class="xhs-p-taglist" data-role="tag-list">${tagPickRows(id)}</div>
+        </div>
+        <footer class="xhs-p-sheet-foot">
+            <button class="xhs-p-btn is-primary" data-act="close-sheet">完成</button>
+        </footer>`);
+    if (node) node.dataset.cid = id;
+    return node;
+}
+
+function rerenderTagPick(id) {
+    const list = shell?.querySelector('.xhs-p-sheet[data-sheet="tag-pick"] [data-role="tag-list"]');
+    if (list) list.innerHTML = tagPickRows(id);
+}
+
+function toggleCharacterTag(id, tagId, node) {
+    const tag = nativeTags().find(item => String(item.id) === String(tagId));
+    if (!tag) return;
+    const map = tagMapOf();
+    const assigned = (Array.isArray(map[id]) ? map[id] : []).map(String);
+    const on = assigned.includes(String(tagId));
+    try {
+        if (on) removeTagFromEntity(tag, id);
+        else addTagsToEntity(tag, id);
+    } catch (error) {
+        console.warn('[XHS] 改标签失败', error);
+        toast('error', '改标签失败，请用原生面板');
+        return;
+    }
+    node?.classList.toggle('is-on', !on);
+    // 只重画行，不整页重绘（搜索框焦点、滚动位置都不动）
+    renderCharacterRows();
+}
+
+/** 右上角 🏷：弹原生「标签管理」（新建 / 改名 / 删除都在里面），关掉后把我们的列表刷新一遍 */
+function openNativeTagManager(id) {
+    const icon = document.querySelector('#rm_ch_create_block .tags_view') || document.querySelector('.tags_view');
+    if (!icon) {
+        toast('info', '找不到原生标签管理入口');
+        return;
+    }
+    const snapshot = () => nativeTags().map(tag => String(tag.id)).join('|');
+    const before = snapshot();
+    icon.click();
+    let waited = 0;
+    const timer = setInterval(() => {
+        waited += 400;
+        const open = document.querySelector('dialog.popup[open], #dialogue_popup.visible');
+        if (open) {
+            if (waited > 30000) clearInterval(timer);
+            return;
+        }
+        // 原生弹窗还没出现（<1.2s）就再等等，出现了再等它关
+        if (waited < 1200) return;
+        clearInterval(timer);
+        if (!document.body.classList.contains('xhs-people-open')) return;
+        if (snapshot() !== before) rerenderTagPick(id);
+    }, 400);
+}
+
 function openCharMenu(id) {
     const row = characterRows().find(item => item.id === id);
     if (!row) return;
     const items = [
         ['c-edit', '进入编辑'],
+        ['c-tags', '选择标签'],
         ['c-rename', '重命名'],
         ['c-copy', '复制'],
         ['c-export', '导出此设定'],
         ['c-world', '设置世界书'],
-        ['c-switch', '切换此角色'],
-        ['c-chats', '打开聊天列表'],
+        ['c-switch', '进入聊天'],
         ['c-delete', '删除'],
     ];
     openSheet('menu', `
@@ -2623,15 +2788,24 @@ async function refreshCharacters() {
 }
 
 /** 关注 = 原生珍藏。写库的同时把原生编辑页那颗星也同步过来，避免两边不一致。
- *  返回被改的角色对象（成功）或 null（失败）——不要返回 fav 的布尔值，取消关注时它是 false，会被当成失败。 */
+ *  返回被改的角色对象（成功）或 null（失败）——不要返回 fav 的布尔值，取消关注时它是 false，会被当成失败。
+ *
+ *  注意：fav 在卡里存了两份（v1 的 `fav` 和 v2 的 `data.extensions.fav`），酒馆读卡时以 v2 为准。
+ *  `/edit-attribute` 只写 `fav` + `data.fav`，不碰 `data.extensions.fav`，所以用过之后
+ *  每次读卡都会报 "Spec v2 data mismatch ... fav"，而且刷新后关注会退回去。
+ *  改用 merge-attributes 把两份一起写。 */
 function toggleCharacterFav(id) {
     const character = charactersOf().find(item => item.avatar === id);
     if (!character) return null;
     character.fav = !character.fav;
-    void fetch('/api/characters/edit-attribute', {
+    void fetch('/api/characters/merge-attributes', {
         method: 'POST',
         headers: ctx().getRequestHeaders(),
-        body: JSON.stringify({ avatar_url: character.avatar, field: 'fav', value: character.fav }),
+        body: JSON.stringify({
+            avatar: character.avatar,
+            fav: character.fav,
+            data: { extensions: { fav: character.fav } },
+        }),
     });
     const button = document.getElementById('favorite_button');
     if (button) {
@@ -2965,18 +3139,6 @@ async function deleteCharacter(id) {
         console.warn('[XHS] 删除角色失败', error);
         toast('error', '删除失败，请用原生面板');
     }
-}
-
-function openCharChats(id) {
-    closeSheet('menu');
-    if (!selectCharacter(id)) {
-        toast('warning', '切换角色失败');
-        return;
-    }
-    // 原生「聊天文件管理」的入口按钮
-    const button = document.querySelector('#rm_button_selected_ch, [data-i18n="Manage chat files"]');
-    if (button) button.click();
-    else toast('info', '已切换角色，请用原生面板打开聊天列表');
 }
 
 // ---------------------------------------------------------------- 对外
