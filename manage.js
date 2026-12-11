@@ -2178,22 +2178,41 @@ async function charChats(id) {
 }
 
 /** 进聊天：直接打开「最近一次」对话（按 last_mes 排，和首页那张卡一致）。
- *  不用 selectCharacterById —— 它开的是角色卡上记的「上次打开过的那条」，
- *  经常是一条旧对话，跟「最新」不是一回事。没有对话才走原生新建。 */
+ *  顺序上先切角色再查列表：切换本身就会进聊天页，用户马上有反馈；
+ *  查到的「最新」如果和当前这条不一样再补一次 openCharacterChat。
+ *  反过来（先 await 列表再切角色）要空等一次网络往返，看起来像「点了没反应」。 */
 async function openLatestChat(id) {
+    const c = ctx();
+    const index = charIndex(id);
+    if (index < 0) {
+        toast('error', '找不到这个角色');
+        return;
+    }
+    // 一按下去就同步收掉列表：切角色要等 clearChat/getChat，可能好几秒；
+    // 而且从聊天里打开列表时模式一直是 chat，切角色不会触发「换页」那条清理，
+    // 列表会一直盖在聊天页上，看起来就是「停在角色列表不动」。
+    if (document.body.classList.contains('xhs-people-open')) closePeople();
+    // 已经是当前角色就别再调 selectCharacterById：它对「点自己」的处理是打开编辑面板
+    if (String(c.characterId ?? '') !== String(index)) {
+        try {
+            await c.selectCharacterById?.(index);
+        } catch (error) {
+            console.warn('[XHS] 切换角色失败', error);
+        }
+    }
+    // 切完角色立刻收掉我们的列表：否则聊天页在底下已经开了，上面还盖着一层列表，
+    // 得等 updateMode 的事件才关——中间那一下会变成「进了聊天但要手动退出列表」
+    if (document.body.classList.contains('xhs-people-open')) closePeople();
     const chats = await charChats(id);
-    if (!selectCharacter(id)) {
-        toast('error', '进入聊天失败，请用原生面板');
+    if (!chats.length) {
+        const button = document.querySelector('#option_start_new_chat, #newChatFromManageScreenButton');
+        if (button) button.click();
+        else toast('info', '已切换角色，请手动新建对话');
         return;
     }
-    if (chats.length) {
-        // 只去掉一层 .jsonl，别直接拿 file_name 去开
-        ctx().openCharacterChat?.(String(chats[0].file_name || '').replace(/\.jsonl$/i, ''));
-        return;
-    }
-    const button = document.querySelector('#option_start_new_chat, #newChatFromManageScreenButton');
-    if (button) button.click();
-    else toast('info', '已切换角色，请手动新建对话');
+    // 只去掉一层 .jsonl，别直接拿 file_name 去开
+    const latest = String(chats[0].file_name || '').replace(/\.jsonl$/i, '');
+    if (String(ctx().chatId || '') !== latest) c.openCharacterChat?.(latest);
 }
 
 /** 角色笔记：自己填的内容，存在 profiles[avatarId].notes */
@@ -2878,14 +2897,52 @@ async function openNativeCreate() {
         closePeople();
         await wait(120);
         injectCharBack();
+        watchCreateDone();
     } else {
         // 抽屉点不动：把原生面板挂到 body 上，页面内容还是原生的新建角色页
         mountNativePanel('新建角色', '#rightNavHolder .drawer-content', {
             back: () => { void openCharacters(); },
         });
         await wait(120);
+        watchCreateDone();
     }
     return true;
+}
+
+/** 新建角色页收起（保存成功 / 取消）后，把原生抽屉或挂载面板收掉，回到我们自己的角色列表。
+ *  不这么做的话：原生只是把表单 display:none，抽屉还开着、menuType 还停在 create，
+ *  用户就会停在原生的「角色管理」列表上（看起来像主题失效了）。 */
+function watchCreateDone() {
+    const form = document.getElementById('rm_ch_create_block');
+    if (!form || form.dataset.xhsCreateWatch) return;
+    form.dataset.xhsCreateWatch = '1';
+    let done = false;
+    const finish = () => {
+        if (done) return;
+        done = true;
+        formObserver.disconnect();
+        drawerObserver?.disconnect();
+        delete form.dataset.xhsCreateWatch;
+        // 用原生自己的开关去关抽屉（manage.js 里没有 index.js 的 closeOpenDrawer）
+        const content = document.querySelector('#rightNavHolder .drawer-content');
+        if (content?.classList.contains('openDrawer')) {
+            document.querySelector('#rightNavHolder .drawer-toggle')?.click();
+        }
+        if (document.body.classList.contains('xhs-group-editor')) closeNativePanel({ silent: true });
+        void openCharacters();
+    };
+    const formObserver = new MutationObserver(() => {
+        if (getComputedStyle(form).display === 'none') finish();
+    });
+    formObserver.observe(form, { attributes: true, attributeFilter: ['style', 'class'] });
+    // 抽屉被原生 × 关掉（取消）：同样算结束，回我们的列表
+    const content = document.querySelector('#rightNavHolder .drawer-content');
+    const drawerObserver = content
+        ? new MutationObserver(() => {
+            if (!content.classList.contains('openDrawer')) finish();
+        })
+        : null;
+    drawerObserver?.observe(content, { attributes: true, attributeFilter: ['class'] });
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
