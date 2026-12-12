@@ -16,6 +16,9 @@ import { initManage, openPeople, openPersonaProfile, openCharacters, closePeople
 // 原生只允许滑「最后一楼」；历史楼层要翻版本只能自己改 swipe_id 再重画
 import { syncMesToSwipe, syncSwipeToMes, updateMessageElement, saveChatConditional } from '../../../../script.js';
 
+// 构建标记：手机/USB 调试时在 Console 看到这行，说明加载的是这一版
+console.info('[XHS] srBook 1.3.2 row-anchor build');
+
 const MODULE = 'xhs';const MOBILE_MQ = '(max-width: 768px)';
 const PLACEHOLDER_TEXT = '良言一句三冬暖，恶语伤人六月寒';
 
@@ -3159,6 +3162,10 @@ function isLastMessage(mesid) {
 /** 切到指定版本：原生 isMessageSwipeable() 要求 messageId === chat.length - 1，
  *  所以旧楼层的箭头点了没反应。这里直接改 swipe_id 再只重画这一楼。 */
 let swipeSaveTimer = 0;
+// 连点版本时，前一次切换的「回位/兜底」定时器必须作废，否则它们会用旧位置把页面又拽走
+let swipeScrollToken = 0;
+// 锚定恢复用独立定时器：连点时只保留最后一次，避免把 overflow-anchor:none 留死在 #chat 上
+let swipeAnchorTimer = 0;
 
 /** 连点版本时合并存盘：400ms 内只落一次 */
 function scheduleSwipeSave() {
@@ -3178,17 +3185,83 @@ function switchSwipeTo(mesid, next) {
     const target = Math.min(total - 1, Math.max(0, Number(next) || 0));
     if (target === current) return false;
     try {
+        const token = ++swipeScrollToken;
+        const chatEl = document.getElementById('chat');
+        const scrollBefore = chatEl?.scrollTop ?? 0;
+        // 你点的是「展开 N 条回复」这一行，切完要让这一行留在原来的屏幕位置，
+        // 不能让它跟着长文本跑到几万 px 之外（那就会觉得跳楼层了）。
+        const rowBefore = document.querySelector(`#chat .mes[mesid="${mesid}"] .xhs-swipe-row`);
+        const rowTopBefore = rowBefore ? rowBefore.getBoundingClientRect().top : null;
+        // 换版本时这一楼的高度会变；先关掉滚动锚定，切完 1.2s 再恢复。
+        // 用独立的定时器统一恢复，连点时不会把 'none' 永久留在 #chat 上（否则正常聊天也会变得爱跳）。
+        if (chatEl) {
+            chatEl.style.overflowAnchor = 'none';
+            clearTimeout(swipeAnchorTimer);
+            swipeAnchorTimer = setTimeout(() => {
+                swipeAnchorTimer = 0;
+                if (chatEl) chatEl.style.overflowAnchor = '';
+            }, 1200);
+        }
         // 先把当前显示的这一版写回 swipes（手动改过的内容不会丢），再换成目标版本
         syncMesToSwipe(mesid);
         syncSwipeToMes(mesid, target);
-        // 只重画目标这一楼，后面的楼层完全不碰（O(1)，长对话里也不会卡）
+        // 不换整个 .mes 节点（换节点会让 Chrome 的滚动锚点失效、别的扩展对这条消息的引用也会断），
+        // 只把正文 .mes_text 换掉：节点一直在，锚点就一直在，页面不会被重选位置。
         const old = document.querySelector(`#chat .mes[mesid="${mesid}"]`);
         if (old) {
             const fresh = updateMessageElement(message, { messageId: mesid })[0];
-            if (fresh) old.replaceWith(fresh);
+            const oldText = old.querySelector('.mes_text');
+            const newText = fresh?.querySelector('.mes_text');
+            if (oldText && newText) {
+                oldText.replaceWith(newText);
+                old.setAttribute('swipeid', String(target));
+            } else if (fresh) {
+                old.replaceWith(fresh);
+                decorateMessages();
+            }
         }
-        // 新节点还没有 srBook 的底栏/版本条，补一遍（decorateMessages 只处理没标记过的）
-        decorateMessages();
+        const restoreScroll = () => {
+            if (token !== swipeScrollToken) return;
+            if (!chatEl) return;
+            const max = Math.max(0, chatEl.scrollHeight - chatEl.clientHeight);
+            const rowNow = document.querySelector(`#chat .mes[mesid="${mesid}"] .xhs-swipe-row`);
+            if (rowNow && rowTopBefore !== null) {
+                // 让「展开 N 条回复」这一行回到切换前的屏幕位置：位置一直看得见，就不觉得跳楼层
+                const delta = rowNow.getBoundingClientRect().top - rowTopBefore;
+                chatEl.scrollTop = Math.max(0, Math.min(max, chatEl.scrollTop + delta));
+                return;
+            }
+            const currentEl = document.querySelector(`#chat .mes[mesid="${mesid}"]`);
+            if (!currentEl) {
+                chatEl.scrollTop = Math.min(scrollBefore, max);
+                return;
+            }
+            const offset = currentEl.getBoundingClientRect().top - chatEl.getBoundingClientRect().top + chatEl.scrollTop;
+            chatEl.scrollTop = Math.max(0, Math.min(max, offset - 8));
+        };
+        // 兜底：布局稳定后（尤其是超长文本、图片解码之后）再确认一次，
+        // 只要「展开 N 条回复」不在视口里，就把它滚到视口中间。宁可多滚一次，也不能让它跑丢。
+        const ensureRowVisible = () => {
+            if (token !== swipeScrollToken) return;
+            if (!chatEl) return;
+            const row = document.querySelector(`#chat .mes[mesid="${mesid}"] .xhs-swipe-row`);
+            if (!row) return;
+            const chatRect = chatEl.getBoundingClientRect();
+            const rect = row.getBoundingClientRect();
+            if (rect.top >= chatRect.top + 4 && rect.bottom <= chatRect.bottom - 4) return;
+            const max = Math.max(0, chatEl.scrollHeight - chatEl.clientHeight);
+            const offset = rect.top - chatRect.top + chatEl.scrollTop;
+            chatEl.scrollTop = Math.max(0, Math.min(max, offset - (chatEl.clientHeight - rect.height) / 2));
+        };
+        restoreScroll();
+        ensureRowVisible();
+        // 布局之后浏览器还可能再调一次，补两拍
+        requestAnimationFrame(() => {
+            restoreScroll();
+            ensureRowVisible();
+            setTimeout(() => { restoreScroll(); ensureRowVisible(); }, 240);
+            setTimeout(ensureRowVisible, 600);
+        });
         scheduleSwipeSave();
         setTimeout(refreshSwipeLabels, 120);
         return true;
@@ -3289,7 +3362,14 @@ function openVersionSheet(mesid) {
     }
     sheet.classList.add('is-open');
     setTimeout(() => {
-        sheet.querySelector('.xhs-vm-item.is-current')?.scrollIntoView({ block: 'center' });
+        // 只滚列表自己。不要用 scrollIntoView：它会连带滚动外层容器，
+        // 表现就是点开面板的瞬间聊天被滚到顶/底。
+        const list = sheet.querySelector('.xhs-vm-list');
+        const active = sheet.querySelector('.xhs-vm-item.is-current');
+        if (!list || !active || list.scrollHeight <= list.clientHeight) return;
+        const listRect = list.getBoundingClientRect();
+        const rect = active.getBoundingClientRect();
+        list.scrollTop += rect.top - listRect.top - (list.clientHeight - rect.height) / 2;
     }, 30);
 }
 
