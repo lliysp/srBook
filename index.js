@@ -13,6 +13,8 @@
  */
 
 import { initManage, openPeople, openPersonaProfile, openCharacters, closePeople, openNativeCharactersPanel, openNativePeoplePanel } from './manage.js';
+// 原生只允许滑「最后一楼」；历史楼层要翻版本只能自己改 swipe_id 再重画
+import { syncMesToSwipe, syncSwipeToMes, updateMessageElement, saveChatConditional } from '../../../../script.js';
 
 const MODULE = 'xhs';const MOBILE_MQ = '(max-width: 768px)';
 const PLACEHOLDER_TEXT = '良言一句三冬暖，恶语伤人六月寒';
@@ -3090,23 +3092,179 @@ function decorateMessages() {
             const swipeRow = document.createElement('div');
             swipeRow.className = 'xhs-swipe-row';
             swipeRow.innerHTML = `<span class="xhs-swipe-line" data-xhs="swipe-prev"></span>
-                <span class="xhs-swipe-label">展开${current}条回复</span>
+                <span class="xhs-swipe-label" data-xhs="swipe-pick">展开${current}条回复</span>
                 <span class="xhs-swipe-line" data-xhs="swipe-next"></span>`;
             swipeRow.querySelector('[data-xhs="swipe-prev"]')?.addEventListener('click', event => {
                 event.stopPropagation();
-                mes.querySelector('.swipe_left')?.click();
+                swipeMessage(mes, 'prev');
                 setTimeout(refreshSwipeLabels, 300);
             });
             swipeRow.querySelector('[data-xhs="swipe-next"]')?.addEventListener('click', event => {
                 event.stopPropagation();
-                mes.querySelector('.swipe_right')?.click();
+                swipeMessage(mes, 'next');
                 setTimeout(refreshSwipeLabels, 300);
+            });
+            swipeRow.querySelector('[data-xhs="swipe-pick"]')?.addEventListener('click', event => {
+                event.stopPropagation();
+                // 不能用在装饰时闭包里的 swipes：最后一楼 roll 出新版本后这个值还是旧的，
+                // 会导致点了没反应。这里实时读一遍 chat 数据。
+                const live = (ctx().chat ?? [])[Number(mesid)];
+                const total = Array.isArray(live?.swipes) ? live.swipes.length : 1;
+                if (total > 1) openVersionSheet(Number(mesid));
             });
             block.appendChild(swipeRow);
         }
     }
     decorateCommentsBar();
     decorateFolded();
+}
+
+/** 这一楼是不是最后一楼（原生只放行最后一楼的滑动） */
+function isLastMessage(mesid) {
+    const chat = ctx().chat ?? [];
+    return Number(mesid) === chat.length - 1;
+}
+
+/** 切到指定版本：原生 isMessageSwipeable() 要求 messageId === chat.length - 1，
+ *  所以旧楼层的箭头点了没反应。这里直接改 swipe_id 再只重画这一楼。 */
+let swipeSaveTimer = 0;
+
+/** 连点版本时合并存盘：400ms 内只落一次 */
+function scheduleSwipeSave() {
+    clearTimeout(swipeSaveTimer);
+    swipeSaveTimer = setTimeout(() => {
+        swipeSaveTimer = 0;
+        void saveChatConditional();
+    }, 400);
+}
+
+function switchSwipeTo(mesid, next) {
+    const chat = ctx().chat ?? [];
+    const message = chat[mesid];
+    if (!message || !Array.isArray(message.swipes) || message.swipes.length < 2) return false;
+    const total = message.swipes.length;
+    const current = Number(message.swipe_id ?? 0);
+    const target = Math.min(total - 1, Math.max(0, Number(next) || 0));
+    if (target === current) return false;
+    try {
+        // 先把当前显示的这一版写回 swipes（手动改过的内容不会丢），再换成目标版本
+        syncMesToSwipe(mesid);
+        syncSwipeToMes(mesid, target);
+        // 只重画目标这一楼，后面的楼层完全不碰（O(1)，长对话里也不会卡）
+        const old = document.querySelector(`#chat .mes[mesid="${mesid}"]`);
+        if (old) {
+            const fresh = updateMessageElement(message, { messageId: mesid })[0];
+            if (fresh) old.replaceWith(fresh);
+        }
+        // 新节点还没有 srBook 的底栏/版本条，补一遍（decorateMessages 只处理没标记过的）
+        decorateMessages();
+        scheduleSwipeSave();
+        setTimeout(refreshSwipeLabels, 120);
+        return true;
+    } catch (error) {
+        console.warn('[XHS] 切换版本失败', error);
+        globalThis.toastr?.error?.('切换版本失败');
+        return false;
+    }
+}
+
+/** 生成中就别动历史（#mes_stop 可见就是正在生成） */
+function isGeneratingNow() {
+    const stop = document.getElementById('mes_stop');
+    return Boolean(stop) && getComputedStyle(stop).display !== 'none';
+}
+
+/** 统一入口：最后一楼交给原生（右箭头 = 生成新版本），其它楼层自己翻 */
+function swipeMessage(mes, direction) {
+    if (!mes) return;
+    const mesid = Number(mes.getAttribute('mesid'));
+    if (!Number.isFinite(mesid)) return;
+    if (isLastMessage(mesid)) {
+        mes.querySelector(direction === 'prev' ? '.swipe_left' : '.swipe_right')?.click();
+        return;
+    }
+    if (isGeneratingNow()) {
+        globalThis.toastr?.info?.('生成中，先停一下再切版本');
+        return;
+    }
+    const message = (ctx().chat ?? [])[mesid];
+    if (!message) return;
+    switchSwipeTo(mesid, Number(message.swipe_id ?? 0) + (direction === 'prev' ? -1 : 1));
+}
+
+// ---------- 版本面板：点「第 2/3 版」看所有版本并跳转 ----------
+
+let versionMesid = -1;
+
+function buildVersionSheet() {
+    if (document.getElementById('xhs-versions')) return;
+    const sheld = document.getElementById('sheld');
+    if (!sheld) return;
+    const sheet = document.createElement('div');
+    sheet.id = 'xhs-versions';
+    sheet.innerHTML = `
+        <div class="xhs-vm-mask" data-vm="close"></div>
+        <section class="xhs-vm-panel">
+            <header class="xhs-vm-head">
+                <strong class="xhs-vm-title">版本</strong>
+                <button class="xhs-vm-close" data-vm="close" aria-label="关闭"><i class="fa-solid fa-xmark"></i></button>
+            </header>
+            <div class="xhs-vm-list"></div>
+        </section>`;
+    sheld.appendChild(sheet);
+    sheet.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const action = target.closest('[data-vm]')?.dataset.vm;
+        if (action === 'close') {
+            closeVersionSheet();
+            return;
+        }
+        if (action === 'pick') {
+            const index = Number(target.closest('[data-vm-index]')?.dataset.vmIndex);
+            const mesid = versionMesid;
+            closeVersionSheet();
+            if (Number.isFinite(index) && mesid >= 0) switchSwipeTo(mesid, index);
+        }
+    });
+}
+
+function openVersionSheet(mesid) {
+    buildVersionSheet();
+    const sheet = document.getElementById('xhs-versions');
+    const message = (ctx().chat ?? [])[mesid];
+    if (!sheet || !message || !Array.isArray(message.swipes)) return;
+    versionMesid = mesid;
+    const total = message.swipes.length;
+    const current = Number(message.swipe_id ?? 0);
+    const title = sheet.querySelector('.xhs-vm-title');
+    if (title) title.textContent = `共 ${total} 个版本`;
+    const list = sheet.querySelector('.xhs-vm-list');
+    if (list) {
+        list.innerHTML = message.swipes.map((text, index) => {
+            // 先截前 600 字再跑正则：长消息（几 KB 甚至几十 KB）不会整段扫描
+            const raw = String(text || '').slice(0, 600);
+            const preview = raw
+                .replace(/\s+/g, ' ')
+                .replace(/[*_`>#]/g, '')
+                .trim()
+                .slice(0, 60) || '（空）';
+            const active = index === current;
+            return `<button class="xhs-vm-item${active ? ' is-current' : ''}" data-vm="pick" data-vm-index="${index}">
+                <span class="xhs-vm-index">版本 ${index + 1}${active ? ' · 当前' : ''}</span>
+                <span class="xhs-vm-text">${escapeHtml(preview)}</span>
+            </button>`;
+        }).join('');
+    }
+    sheet.classList.add('is-open');
+    setTimeout(() => {
+        sheet.querySelector('.xhs-vm-item.is-current')?.scrollIntoView({ block: 'center' });
+    }, 30);
+}
+
+function closeVersionSheet() {
+    versionMesid = -1;
+    document.getElementById('xhs-versions')?.classList.remove('is-open');
 }
 
 /** 切换版本后，把「展开 N 条回复」里的数字更新成当前版本 */
@@ -3397,15 +3555,15 @@ function onMessageToolClick(event) {
         return;
     }
     if (action === 'swipe') {
-        mes.querySelector('.swipe_right')?.click();
+        swipeMessage(mes, 'next');
         return;
     }
     if (action === 'swipe-prev') {
-        mes.querySelector('.swipe_left')?.click();
+        swipeMessage(mes, 'prev');
         return;
     }
     if (action === 'swipe-next') {
-        mes.querySelector('.swipe_right')?.click();
+        swipeMessage(mes, 'next');
         return;
     }
     if (action === 'reasoning') {
@@ -3464,6 +3622,7 @@ function updateMode() {
         closeOpenDrawer();
         closePeople();
         closeNativeOptionsMenu();
+        closeVersionSheet();
     }
     lastMode = mode;
     document.body.classList.toggle('xhs-home', home);
@@ -3548,6 +3707,7 @@ function boot() {
     buildTopbar();
     buildChatbar();
     buildChatMenu();
+    buildVersionSheet();
     buildSidebar();
     buildLook();
     applyLook();
