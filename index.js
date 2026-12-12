@@ -3086,37 +3086,68 @@ function decorateMessages() {
         mountButtonBar(mes, foot);
         decorateFootStats(mes, foot);
 
-        // 滑动条：最后一条永远显示（右箭头=重 roll）；其他楼层只有多版本才显示；user 楼层不显示
-        const isLast = Number(mesid) === ((ctx().chat?.length ?? 0) - 1);
-        if (Number(mesid) !== 0 && !isUser && (isLast || swipes > 1)) {
-            const swipeRow = document.createElement('div');
-            swipeRow.className = 'xhs-swipe-row';
-            swipeRow.innerHTML = `<span class="xhs-swipe-line" data-xhs="swipe-prev"></span>
-                <span class="xhs-swipe-label" data-xhs="swipe-pick">展开${current}条回复</span>
-                <span class="xhs-swipe-line" data-xhs="swipe-next"></span>`;
-            swipeRow.querySelector('[data-xhs="swipe-prev"]')?.addEventListener('click', event => {
-                event.stopPropagation();
-                swipeMessage(mes, 'prev');
-                setTimeout(refreshSwipeLabels, 300);
-            });
-            swipeRow.querySelector('[data-xhs="swipe-next"]')?.addEventListener('click', event => {
-                event.stopPropagation();
-                swipeMessage(mes, 'next');
-                setTimeout(refreshSwipeLabels, 300);
-            });
-            swipeRow.querySelector('[data-xhs="swipe-pick"]')?.addEventListener('click', event => {
-                event.stopPropagation();
-                // 不能用在装饰时闭包里的 swipes：最后一楼 roll 出新版本后这个值还是旧的，
-                // 会导致点了没反应。这里实时读一遍 chat 数据。
-                const live = (ctx().chat ?? [])[Number(mesid)];
-                const total = Array.isArray(live?.swipes) ? live.swipes.length : 1;
-                if (total > 1) openVersionSheet(Number(mesid));
-            });
-            block.appendChild(swipeRow);
-        }
+        // 滑动条：最后一楼永远显示（右箭头=重 roll）；其它楼层只有多版本才显示
+        mountSwipeRow(mes);
     }
     decorateCommentsBar();
     decorateFolded();
+}
+
+/** 给一楼挂版本条：最后一楼永远有，其它楼层只有多版本才有 */
+function mountSwipeRow(mes) {
+    if (!mes || mes.querySelector('.xhs-swipe-row')) return;
+    const mesid = Number(mes.getAttribute('mesid'));
+    if (!Number.isFinite(mesid) || mesid === 0) return;
+    if (mes.getAttribute('is_user') === 'true') return;
+    const block = mes.querySelector('.mes_block');
+    if (!block) return;
+    const chat = ctx().chat ?? [];
+    const data = chat[mesid];
+    const total = Array.isArray(data?.swipes) ? data.swipes.length : 1;
+    const isLast = mesid === chat.length - 1;
+    if (!isLast && total <= 1) return;
+    const current = Number(data?.swipe_id ?? mes.getAttribute('swipeid') ?? 0) + 1;
+
+    const swipeRow = document.createElement('div');
+    swipeRow.className = 'xhs-swipe-row';
+    swipeRow.innerHTML = `<span class="xhs-swipe-line" data-xhs="swipe-prev"></span>
+        <span class="xhs-swipe-label" data-xhs="swipe-pick">展开${current}条回复</span>
+        <span class="xhs-swipe-line" data-xhs="swipe-next"></span>`;
+    swipeRow.querySelector('[data-xhs="swipe-prev"]')?.addEventListener('click', event => {
+        event.stopPropagation();
+        swipeMessage(mes, 'prev');
+        setTimeout(refreshSwipeLabels, 300);
+    });
+    swipeRow.querySelector('[data-xhs="swipe-next"]')?.addEventListener('click', event => {
+        event.stopPropagation();
+        swipeMessage(mes, 'next');
+        setTimeout(refreshSwipeLabels, 300);
+    });
+    swipeRow.querySelector('[data-xhs="swipe-pick"]')?.addEventListener('click', event => {
+        event.stopPropagation();
+        // 实时读一遍 chat：最后一楼 roll 出新版本后，装饰时的旧值会让这里点不动
+        const live = (ctx().chat ?? [])[mesid];
+        const count = Array.isArray(live?.swipes) ? live.swipes.length : 1;
+        if (count > 1) openVersionSheet(mesid);
+    });
+    block.appendChild(swipeRow);
+}
+
+/** 聊天更新后校正版本条：只扫「已经画出来的条」+ 最后一楼，不遍历全部楼层 */
+function syncSwipeRows() {
+    if (!document.body.classList.contains('xhs-chat')) return;
+    const chat = ctx().chat ?? [];
+    const last = chat.length - 1;
+    document.querySelectorAll('#chat .mes .xhs-swipe-row').forEach(row => {
+        const mesid = Number(row.closest('.mes')?.getAttribute('mesid'));
+        if (!Number.isFinite(mesid)) return;
+        const total = Array.isArray(chat[mesid]?.swipes) ? chat[mesid].swipes.length : 1;
+        if (mesid !== last && total <= 1) row.remove();
+    });
+    if (last > 0) {
+        const mes = document.querySelector(`#chat .mes[mesid="${last}"]`);
+        if (mes && !mes.querySelector('.xhs-swipe-row')) mountSwipeRow(mes);
+    }
 }
 
 /** 这一楼是不是最后一楼（原生只放行最后一楼的滑动） */
@@ -3778,6 +3809,11 @@ function boot() {
     });
     if (c.eventTypes?.MESSAGE_SWIPED) {
         c.eventSource.on(c.eventTypes.MESSAGE_SWIPED, () => setTimeout(refreshSwipeLabels, 60));
+    }
+    // 这两件事会改变「谁是最后一楼」：新消息把上一楼顶下去、删消息把某一楼顶上来。
+    // 只在这两个时机校正版本条，不挂在每帧的 updateMode 里。
+    for (const type of ['MESSAGE_RECEIVED', 'MESSAGE_DELETED']) {
+        if (c.eventTypes?.[type]) c.eventSource.on(c.eventTypes[type], () => setTimeout(syncSwipeRows, 0));
     }
     // 设置加载完 / 切换预设后，折叠头和预设名可能被原生重建，重挂一次（ST-Folio 也是这么干的）
     for (const type of ['SETTINGS_LOADED', 'PRESET_CHANGED']) {
