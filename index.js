@@ -231,13 +231,19 @@ function reportError(error) {
 
 const DEFAULT_LIMITS = { discover: 24, following: 12 };
 const LOOK_VERSION = 3;
-const DEFAULT_LOOK = { size: 13, accent: '#ff2442', font: 'default', fontUrl: '', fontName: '', globalFont: false };
+const LOOK_FONT_MAX = 3;   // 自定义字体最多存几个（再多面板里也放不下）
+const DEFAULT_LOOK = {
+    size: 13,
+    accent: '#ff2442',
+    font: 'default',
+    fontId: '',
+    fonts: [],
+    globalFont: false,
+};
 const ACCENTS = ['#ff2442', '#f0386b', '#ff7a1a', '#2f6bff', '#12a15c', '#1f1f1f'];
-const FONT_CHOICES = [
-    { id: 'default', label: '默认' },
-    { id: 'song', label: '宋体' },
-    { id: 'custom', label: '自定义' },
-];
+// 旧版把字体存在 look.fontUrl/fontName 里，迁移进 fonts 之后要把旧字段删掉；
+// settings() 是纯读函数，这里只记个标记，由 flushLookCleanup() 统一存一次盘
+let lookLegacyCleanupPending = false;
 const FONT_SONG = '"Songti SC", "SimSun", "宋体", STSong, serif';
 
 function settings() {
@@ -271,7 +277,7 @@ function settings() {
     }
     // 外观：正文大小 / 字体（由侧栏「外观」入口调整，不跟随 --SmartTheme*）
     if (!s.look || typeof s.look !== 'object') {
-        s.look = { ...DEFAULT_LOOK };
+        s.look = { ...DEFAULT_LOOK, fonts: [] };
     }
     // v1 的默认字号是 15，这一版改成 13；强调色不再开放调节，统一回品牌红
     if (Number(s.look.version) !== LOOK_VERSION) {
@@ -283,9 +289,53 @@ function settings() {
     s.look.size = Number.isFinite(size) ? Math.max(13, Math.min(20, Math.round(size))) : DEFAULT_LOOK.size;
     if (!ACCENTS.includes(s.look.accent)) s.look.accent = DEFAULT_LOOK.accent;
     if (!['default', 'song', 'custom'].includes(s.look.font)) s.look.font = 'default';
-    s.look.fontUrl = typeof s.look.fontUrl === 'string' ? s.look.fontUrl : '';
-    s.look.fontName = typeof s.look.fontName === 'string' ? s.look.fontName : '';
-    if (s.look.font === 'custom' && !s.look.fontUrl) s.look.font = 'default';
+
+    // 自定义字体列表：字体字节在 IndexedDB（见 idbFontPut），这里只存 id / 名字；
+    // 老数据里只有 fontUrl，收进 fonts 时保留 url 作为兜底来源（下次用的时候会顺手缓存到本地）
+    const fonts = [];
+    const pushFont = (id, name, url) => {
+        if (fonts.length >= LOOK_FONT_MAX) return;
+        const fid = id || (url ? shortHash(url) : '');
+        if (!fid) return;
+        if (fonts.some(item => item.id === fid || (url && item.url === url))) return;
+        const font = { id: fid, name: (name || '自定义字体').slice(0, 12) };
+        if (url) font.url = url;
+        fonts.push(font);
+    };
+    if (Array.isArray(s.look.fonts)) {
+        for (const item of s.look.fonts) {
+            if (!item || typeof item !== 'object') continue;
+            pushFont(
+                typeof item.id === 'string' ? item.id : '',
+                typeof item.name === 'string' ? item.name.trim() : '',
+                typeof item.url === 'string' ? item.url : '',
+            );
+        }
+    }
+    const legacyFontUrl = typeof s.look.fontUrl === 'string' ? s.look.fontUrl : '';
+    if (legacyFontUrl) {
+        const known = fonts.find(item => item.url === legacyFontUrl);
+        pushFont(known?.id || shortHash(legacyFontUrl), known?.name || '自定义字体', legacyFontUrl);
+    }
+    s.look.fonts = fonts;
+    // 旧字段（fontUrl / fontName）已经并进 fonts：url 还在 fonts[n].url 里，
+    // 这里把旧字段删掉，免得两份数据打架。只有「确实收进去了」才删——
+    // 万一列表已满没塞进去，就留着下次再迁。settings() 只读，存盘交给 flushLookCleanup()
+    const legacyMerged = !legacyFontUrl || fonts.some(item => item.url === legacyFontUrl);
+    if (legacyMerged && ('fontUrl' in s.look || 'fontName' in s.look)) {
+        delete s.look.fontUrl;
+        delete s.look.fontName;
+        lookLegacyCleanupPending = true;
+        setTimeout(flushLookCleanup, 0);
+    }
+
+    // 当前选中的自定义字体：优先 fontId，其次退回老数据里的 fontUrl，最后用第一个
+    const currentFont = fonts.find(item => item.id === s.look.fontId)
+        || fonts.find(item => item.url === legacyFontUrl)
+        || fonts[0]
+        || null;
+    if (s.look.font === 'custom' && !currentFont) s.look.font = 'default';
+    s.look.fontId = currentFont ? currentFont.id : '';
     s.look.globalFont = Boolean(s.look.globalFont);
     // 每个存档的自定义大图：chatKey -> 上传后的路径（存服务器设置，不进 localStorage）
     if (!s.images || typeof s.images !== 'object' || Array.isArray(s.images)) {
@@ -311,13 +361,14 @@ function applyLook() {
     body.style.setProperty('--xhs-red', look.accent);
     body.style.setProperty('--xhs-msg-size', `${look.size}px`);
 
+    const custom = look.font === 'custom' ? currentCustomFont() : null;
     let family = '';
     if (look.font === 'song') {
         family = FONT_SONG;
-    } else if (look.font === 'custom' && look.fontUrl) {
-        const name = look.fontName || 'XHSUserFont';
-        ensureFontFace(look.fontUrl, name);
-        family = `"${name}", system-ui, sans-serif`;
+    } else if (custom) {
+        // 字体字节在 IndexedDB 里，先把 family 挂上（浏览器会先用 system-ui），取出来再补 @font-face
+        family = `"${fontFamily(custom.id)}", system-ui, sans-serif`;
+        queueFontFace(custom);
     }
 
     if (family) body.style.setProperty('--xhs-font', family);
@@ -325,8 +376,7 @@ function applyLook() {
 
     // 「把当前字体设为全局」：直接改写酒馆的 --mainFontFamily，所有原生界面一起换字
     const root = document.documentElement;
-    const usable = look.font === 'song' || (look.font === 'custom' && look.fontUrl);
-    if (look.globalFont && usable && family) root.style.setProperty('--mainFontFamily', family);
+    if (look.globalFont && family) root.style.setProperty('--mainFontFamily', family);
     else root.style.removeProperty('--mainFontFamily');
 }
 
@@ -353,8 +403,6 @@ function setLook(patch) {
     if (['default', 'song', 'custom'].includes(patch.font)) {
         look.font = patch.font;
     }
-    if (typeof patch.fontUrl === 'string') look.fontUrl = patch.fontUrl;
-    if (typeof patch.fontName === 'string') look.fontName = patch.fontName;
     if (typeof patch.globalFont === 'boolean') look.globalFont = patch.globalFont;
     saveSettings();
     applyLook();
@@ -431,22 +479,6 @@ async function uploadImage(file, chatKeyForName) {
     return String(data.path || '');
 }
 
-/** 上传字体文件到 user/files，返回相对路径 */
-async function uploadFont(file) {
-    const c = ctx();
-    const data = await fileToBase64(file);
-    const ext = (String(file.name || '').split('.').pop() || 'ttf').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const allowed = ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? ext : 'ttf';
-    const response = await fetch('/api/files/upload', {
-        method: 'POST',
-        headers: c.getRequestHeaders(),
-        body: JSON.stringify({ name: `xhs-font-${Date.now()}.${allowed}`, data }),
-    });
-    if (!response.ok) throw new Error(`font upload ${response.status}`);
-    const result = await response.json();
-    return String(result.path || '');
-}
-
 function places() {
     const store = settings();
     // 只要给某个存档设过地点，这个城市就算「我的地点」——不能只依赖 places 数组，
@@ -507,6 +539,13 @@ function saveSettings() {
     } catch (error) {
         console.warn('[XHS] 保存设置失败', error);
     }
+}
+
+/** 旧字体字段迁移后存一次盘（settings() 只读，不在里面直接写） */
+function flushLookCleanup() {
+    if (!lookLegacyCleanupPending) return;
+    lookLegacyCleanupPending = false;
+    saveSettings();
 }
 
 function isFavorite(key) {
@@ -2280,8 +2319,209 @@ function bootAiFolds() {
 
 // ---------------------------------------------------------------- 外观（字号 / 字体）
 
+const FONT_DB = 'xhs-fonts';
+const FONT_STORE = 'fonts';
+let fontDbPromise = null;
+const fontBlobUrls = new Map();   // fontId -> blob URL（同一字体复用，别每次新建）
+let fontFaceToken = 0;
+
 function isLookOpen() {
     return document.body.classList.contains('xhs-look-open');
+}
+
+/** IndexedDB：字体字节只存本机，不进服务器、也不进 localStorage */
+function fontDb() {
+    if (!fontDbPromise) {
+        fontDbPromise = new Promise((resolve, reject) => {
+            const request = indexedDB.open(FONT_DB, 1);
+            request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains(FONT_STORE)) db.createObjectStore(FONT_STORE);
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+    return fontDbPromise;
+}
+
+async function idbFontGet(id) {
+    const db = await fontDb();
+    return new Promise((resolve, reject) => {
+        const request = db.transaction(FONT_STORE, 'readonly').objectStore(FONT_STORE).get(id);
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+async function idbFontPut(id, blob) {
+    const db = await fontDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(FONT_STORE, 'readwrite');
+        tx.objectStore(FONT_STORE).put(blob, id);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+async function idbFontDelete(id) {
+    const db = await fontDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(FONT_STORE, 'readwrite');
+        tx.objectStore(FONT_STORE).delete(id);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+/** 每个自定义字体一个独立的 @font-face family，避免换字体时把上一个覆盖掉 */
+function fontFamily(id) {
+    const safe = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+    return `XHSFont_${safe || 'custom'}`;
+}
+
+function currentCustomFont() {
+    const look = settings().look;
+    return look.fonts.find(item => item.id === look.fontId) || null;
+}
+
+/** 取字体二进制：本机没有、但记录里还留着服务器地址（老数据）时，顺手存一份到本地 */
+async function fontSource(font) {
+    if (fontBlobUrls.has(font.id)) return fontBlobUrls.get(font.id);
+    let blob = null;
+    try {
+        blob = await idbFontGet(font.id);
+    } catch (error) {
+        console.warn('[XHS] 读取本地字体失败', error);
+    }
+    if (!blob && font.url) {
+        try {
+            const response = await fetch(font.url, { cache: 'force-cache' });
+            if (response.ok) {
+                blob = await response.blob();
+                await idbFontPut(font.id, blob).catch(() => {});
+            }
+        } catch { /* 读不到就退回服务器地址 */ }
+    }
+    if (!blob) return font.url || '';
+    const url = URL.createObjectURL(blob);
+    fontBlobUrls.set(font.id, url);
+    return url;
+}
+
+/** 注入当前字体的 @font-face（异步：字节在 IndexedDB 里） */
+async function queueFontFace(font) {
+    const token = ++fontFaceToken;
+    const source = await fontSource(font);
+    if (!source || token !== fontFaceToken) return;
+    ensureFontFace(source, fontFamily(font.id));
+}
+
+/** 选中已经上传过的某个字体（不重新传文件） */
+function useCustomFont(id) {
+    const look = settings().look;
+    const font = look.fonts.find(item => item.id === id);
+    if (!font) return;
+    look.font = 'custom';
+    look.fontId = font.id;
+    saveSettings();
+    applyLook();
+    renderLook();
+}
+
+/** 删掉一个字体：连同 IndexedDB 里的字节一起删，之后再要用得重新上传 */
+async function removeCustomFont(id) {
+    const look = settings().look;
+    const index = look.fonts.findIndex(item => item.id === id);
+    if (index < 0) return;
+    look.fonts.splice(index, 1);
+    if (look.fontId === id) {
+        look.font = 'default';
+        look.fontId = look.fonts[0]?.id || '';
+    }
+    saveSettings();
+    applyLook();
+    renderLook();
+    const blobUrl = fontBlobUrls.get(id);
+    if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+        fontBlobUrls.delete(id);
+    }
+    try {
+        await idbFontDelete(id);
+    } catch (error) {
+        console.warn('[XHS] 删除本地字体失败', error);
+    }
+}
+
+let lookPendingDelete = '';
+
+function askDeleteFont(id) {
+    const box = document.getElementById('xhs-look');
+    const layer = box?.querySelector('[data-role="font-confirm"]');
+    const font = settings().look.fonts.find(item => item.id === id);
+    if (!layer || !font) return;
+    lookPendingDelete = id;
+    const text = layer.querySelector('[data-role="font-confirm-text"]');
+    if (text) text.textContent = `删除字体「${font.name}」？字体只存在这台设备上，删掉后要重新上传。`;
+    layer.hidden = false;
+}
+
+function hideFontConfirm() {
+    lookPendingDelete = '';
+    const layer = document.getElementById('xhs-look')?.querySelector('[data-role="font-confirm"]');
+    if (layer) layer.hidden = true;
+}
+
+// 长按自定义字体 = 改名（550ms；手指移动超过 10px 就当滚动，取消）
+const LONG_PRESS_MS = 550;
+let longPressTimer = 0;
+let longPressFired = false;
+let longPressFrom = null;
+let lookPendingRename = '';
+
+function askRenameFont(id) {
+    const box = document.getElementById('xhs-look');
+    const layer = box?.querySelector('[data-role="font-rename"]');
+    const font = settings().look.fonts.find(item => item.id === id);
+    if (!layer || !font) return;
+    lookPendingRename = id;
+    const input = layer.querySelector('.xhs-look-rename-input');
+    if (input) {
+        input.value = font.name;
+        setTimeout(() => {
+            input.focus();
+            input.select();
+            layer.querySelector('.xhs-look-confirm-box')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 40);
+    }
+    layer.hidden = false;
+}
+
+function hideRenameFont() {
+    lookPendingRename = '';
+    const layer = document.getElementById('xhs-look')?.querySelector('[data-role="font-rename"]');
+    if (layer) layer.hidden = true;
+}
+
+function commitRenameFont() {
+    const id = lookPendingRename;
+    const layer = document.getElementById('xhs-look')?.querySelector('[data-role="font-rename"]');
+    const input = layer?.querySelector('.xhs-look-rename-input');
+    if (!id || !input) return;
+    const name = String(input.value || '').trim().slice(0, 12);
+    if (!name) {
+        globalThis.toastr?.info?.('名字不能为空');
+        input.focus();
+        return;
+    }
+    const look = settings().look;
+    const font = look.fonts.find(item => item.id === id);
+    hideRenameFont();
+    if (!font || font.name === name) return;
+    font.name = name;
+    saveSettings();
+    renderLook();
 }
 
 function buildLook() {
@@ -2307,7 +2547,7 @@ function buildLook() {
                     </div>
                     <div class="xhs-look-row xhs-look-row-font">
                         <span class="xhs-look-label">字体</span>
-                        <span class="xhs-look-hint">支持 ttf / otf / woff</span>
+                        <span class="xhs-look-hint">最多 3 个 · 长按改名</span>
                     </div>
                     <div class="xhs-look-fonts"></div>
                     <button class="xhs-look-global" data-look="global-font">把当前字体也设为酒馆全局字体</button>
@@ -2324,14 +2564,63 @@ function buildLook() {
                 </div>
             </div>
             <input type="file" class="xhs-look-font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
-        </section>`;
+        </section>
+        <div class="xhs-look-confirm" data-role="font-confirm" hidden>
+            <div class="xhs-look-confirm-mask" data-look="confirm-cancel"></div>
+            <div class="xhs-look-confirm-box">
+                <p class="xhs-look-confirm-text" data-role="font-confirm-text">删除这个字体？</p>
+                <div class="xhs-look-confirm-actions">
+                    <button type="button" class="xhs-look-confirm-cancel" data-look="confirm-cancel">取消</button>
+                    <button type="button" class="xhs-look-confirm-ok" data-look="confirm-ok">删除</button>
+                </div>
+            </div>
+        </div>
+        <div class="xhs-look-confirm" data-role="font-rename" hidden>
+            <div class="xhs-look-confirm-mask" data-look="rename-cancel"></div>
+            <div class="xhs-look-confirm-box">
+                <p class="xhs-look-confirm-text">给这个字体改个名字</p>
+                <input class="xhs-look-rename-input" type="text" maxlength="12" placeholder="字体名字" autocomplete="off">
+                <div class="xhs-look-confirm-actions">
+                    <button type="button" class="xhs-look-confirm-cancel" data-look="rename-cancel">取消</button>
+                    <button type="button" class="xhs-look-confirm-ok" data-look="rename-ok">保存</button>
+                </div>
+            </div>
+        </div>`;
     document.body.appendChild(box);
     box.addEventListener('click', event => {
         const target = event.target instanceof Element ? event.target : null;
         if (!target) return;
+        // 长按已经处理过了，这次抬起手指产生的 click 要吞掉，别再顺手切字体
+        if (longPressFired) {
+            longPressFired = false;
+            return;
+        }
         const action = target.closest('[data-look]')?.dataset.look;
         if (action === 'close') {
             closeLook();
+            return;
+        }
+        if (action === 'confirm-cancel') {
+            hideFontConfirm();
+            return;
+        }
+        if (action === 'confirm-ok') {
+            const id = lookPendingDelete;
+            hideFontConfirm();
+            if (id) removeCustomFont(id);
+            return;
+        }
+        if (action === 'rename-cancel') {
+            hideRenameFont();
+            return;
+        }
+        if (action === 'rename-ok') {
+            commitRenameFont();
+            return;
+        }
+        if (action === 'font-del') {
+            const id = target.closest('[data-font-del]')?.dataset.fontDel || '';
+            if (id) askDeleteFont(id);
             return;
         }
         if (action === 'size') {
@@ -2341,10 +2630,12 @@ function buildLook() {
         }
         if (action === 'font') {
             const font = target.closest('[data-font]')?.dataset.font || 'default';
-            const look = settings().look;
-            // 已经选了自定义还点一次 = 换一个字体文件
-            if (font === 'custom' && (look.font === 'custom' || !look.fontUrl)) {
+            if (font === '__upload') {
                 box.querySelector('.xhs-look-font-file')?.click();
+                return;
+            }
+            if (font.startsWith('custom:')) {
+                useCustomFont(font.slice('custom:'.length));
                 return;
             }
             setLook({ font });
@@ -2363,15 +2654,66 @@ function buildLook() {
         const file = input?.files?.[0];
         if (!file) return;
         try {
-            const path = await uploadFont(file);
-            if (!path) throw new Error('上传失败');
-            setLook({ font: 'custom', fontUrl: `/${String(path).replace(/^\/+/, '')}`, fontName: 'XHSUserFont' });
-            globalThis.toastr?.success?.('字体已应用');
+            const look = settings().look;
+            if (look.fonts.length >= LOOK_FONT_MAX) {
+                globalThis.toastr?.info?.(`最多保存 ${LOOK_FONT_MAX} 个字体，先删一个`);
+                return;
+            }
+            const name = String(file.name || '').replace(/\.[^.]+$/, '').trim().slice(0, 12) || '自定义字体';
+            const id = String(Date.now().toString(36));
+            // 直接把 File（Blob）结构化克隆进 IndexedDB：不转 base64、不发服务器，手机上不卡
+            await idbFontPut(id, file);
+            look.fonts.push({ id, name });
+            useCustomFont(id);   // 里面会 saveSettings + applyLook + renderLook
+            globalThis.toastr?.success?.('字体已应用（只存在本机）');
         } catch (error) {
-            console.warn('[XHS] 字体上传失败', error);
-            globalThis.toastr?.error?.('字体上传失败');
+            console.warn('[XHS] 保存字体失败', error);
+            globalThis.toastr?.error?.('保存字体失败');
         } finally {
             if (input) input.value = '';
+        }
+    });
+
+    // 长按自定义字体 chip = 改名。手机上长按会先弹系统的选择/菜单，这里一并压掉。
+    box.addEventListener('pointerdown', event => {
+        // 每次按下都清一次：上一下没有触发 click（滑动/取消）时，别把下一次点击吞掉
+        longPressFired = false;
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target || target.closest('[data-font-del]')) return;
+        const chip = target.closest('[data-font-id]');
+        const id = chip?.dataset.fontId || '';
+        if (!id) return;
+        longPressFrom = { x: event.clientX, y: event.clientY };
+        clearTimeout(longPressTimer);
+        longPressTimer = setTimeout(() => {
+            longPressTimer = 0;
+            longPressFired = true;
+            askRenameFont(id);
+        }, LONG_PRESS_MS);
+    });
+    const endPress = () => {
+        clearTimeout(longPressTimer);
+        longPressTimer = 0;
+        longPressFrom = null;
+    };
+    box.addEventListener('pointerup', endPress);
+    box.addEventListener('pointercancel', endPress);
+    box.addEventListener('pointerleave', endPress);
+    box.addEventListener('pointermove', event => {
+        if (!longPressFrom || !longPressTimer) return;
+        if (Math.abs(event.clientX - longPressFrom.x) > 10 || Math.abs(event.clientY - longPressFrom.y) > 10) endPress();
+    });
+    box.addEventListener('contextmenu', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target?.closest('[data-font-id]')) event.preventDefault();
+    });
+    box.querySelector('.xhs-look-rename-input')?.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            commitRenameFont();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            hideRenameFont();
         }
     });
 }
@@ -2400,19 +2742,27 @@ function renderLook() {
     const preview = box.querySelector('.xhs-look-preview');
     preview.style.fontSize = `${look.size}px`;
 
-    const chips = FONT_CHOICES.map(choice => {
-        let label = choice.label;
-        if (choice.id === 'custom') label = look.fontUrl ? '自定义（已上传）' : '自定义';
-        const active = look.font === choice.id ? 'is-active' : '';
-        return `<button class="xhs-font-chip ${active}" data-look="font" data-font="${choice.id}">${label}</button>`;
-    }).join('');
+    const chips = [
+        `<button class="xhs-font-chip ${look.font === 'default' ? 'is-active' : ''}" data-look="font" data-font="default">默认</button>`,
+        `<button class="xhs-font-chip ${look.font === 'song' ? 'is-active' : ''}" data-look="font" data-font="song">宋体</button>`,
+        ...look.fonts.map(font => {
+            const active = look.font === 'custom' && look.fontId === font.id;
+            return `<button class="xhs-font-chip ${active ? 'is-active' : ''}" data-look="font" data-font="custom:${escapeHtml(font.id)}" data-font-id="${escapeHtml(font.id)}">`
+                + `<span class="xhs-font-name">${escapeHtml(font.name)}</span>`
+                + `<span class="xhs-font-x" data-look="font-del" data-font-del="${escapeHtml(font.id)}" role="button" aria-label="删除">✕</span>`
+                + '</button>';
+        }),
+        look.fonts.length < LOOK_FONT_MAX
+            ? '<button class="xhs-font-chip is-add" data-look="font" data-font="__upload">＋ 上传</button>'
+            : '',
+    ].join('');
     const list = box.querySelector('.xhs-look-fonts');
     if (list.innerHTML !== chips) list.innerHTML = chips;
 
     // 「设为全局」按钮：只在选了宋体 / 已上传自定义字体时可用
     const globalBtn = box.querySelector('.xhs-look-global');
     if (globalBtn) {
-        const usable = look.font === 'song' || (look.font === 'custom' && look.fontUrl);
+        const usable = look.font === 'song' || (look.font === 'custom' && look.fonts.some(item => item.id === look.fontId));
         const on = Boolean(look.globalFont && usable);
         globalBtn.disabled = !usable;
         globalBtn.classList.toggle('is-on', on);
@@ -2499,6 +2849,8 @@ function openLook() {
 }
 
 function closeLook() {
+    hideFontConfirm();
+    hideRenameFont();
     document.getElementById('xhs-look')?.classList.remove('is-open');
     document.body.classList.remove('xhs-look-open');
 }

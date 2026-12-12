@@ -24,7 +24,7 @@ import { select_selected_character, setCharacterId, printCharacters } from '../.
 // 回退到原生用户面板时要先把人设列表渲染出来（面板一打开才有内容）
 import { getUserAvatars, setUserAvatar } from '../../../personas.js';
 // 群组编辑用原生面板，不自绘
-import { openGroupById } from '../../../group-chats.js';
+import { openGroupById, createNewGroupChat } from '../../../group-chats.js';
 // 角色标签：调原生导出，写 tag_map 的同时它自己会 saveSettings + 重画原生列表
 import { addTagsToEntity, removeTagFromEntity } from '../../../tags.js';
 const STAT_LABELS = [
@@ -568,8 +568,13 @@ function openPeople() {
 }
 
 function closePeople() {
+    // 只有列表真的开着时才顺带收掉借来的原生面板。
+    // 进群组编辑时 mountNativePanel() 会先 closePeople() 把 opened 置 false，紧接着 openGroupById()
+    // 进了群聊 → index.js 的 updateMode() 换页清理又调一次 closePeople()；
+    // 不判断 opened 的话这次会把刚挂上的编辑面板拆掉，表现就是「第一次点进入编辑却进了聊天」。
+    const wasOpen = opened;
     opened = false;
-    if (document.body.classList.contains('xhs-group-editor')) closeNativePanel({ silent: true });
+    if (wasOpen && document.body.classList.contains('xhs-group-editor')) closeNativePanel({ silent: true });
     unmountNativeEditor();
     // 离开列表就等于离开了编辑页，把临时指过去的「当前角色」还原
     exitPeek();
@@ -1537,9 +1542,21 @@ async function onClick(event) {
         case 'g-chat': {
             closeSheet('menu');
             closePeople();
+            const gid = String(actNode.dataset.gid);
             // 原生「点群组行」就是这个函数：会选中群组并打开它的对话
             try {
-                await openGroupById(String(actNode.dataset.gid));
+                // 群聊存档被删空时 chat_id 是空的，原生 openGroupById 会拿空 id 去存盘：
+                // 服务端 400 返回纯文本，ST 的 saveGroupChat 又对它调 .json() → 整条链路 reject，
+                // 表现就是「聊天进去了但弹进入群聊失败，而且退出再进还是空的」。
+                // 这种状态先走原生「新建群聊」：它分配新 id、写进 chats、editGroup 落盘，再打开聊天。
+                const group = (ctx().groups || []).find(item => String(item.id) === gid);
+                if (group && !String(group.chat_id || '')) {
+                    if (!Array.isArray(group.chats)) group.chats = [];
+                    await createNewGroupChat(gid);
+                }
+                // 统一由 openGroupById 选中群组并加载对话（它会设置 selected_group）。
+                // 刚补过 chat_id 的群这里会再加载一次刚建好的存档，开场白不会重复生成——它已经是文件里的消息了。
+                await openGroupById(gid);
             } catch (error) {
                 console.warn('[XHS] 进入群聊失败', error);
                 toast('error', '进入群聊失败');
