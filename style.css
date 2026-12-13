@@ -54,6 +54,12 @@ body.xhs.xhs-home #sheld {
     max-height: calc(100dvh - var(--topBarBlockSize)) !important;
 }
 
+/* 首页不要输入区：#xhs-app 是 #sheld 里的 flex 子项（insertBefore(app, form)），
+   把 form 藏掉，列表自己占满整屏。聊天页是 body.xhs.xhs-chat #form_sheld 那套，不受影响。 */
+body.xhs.xhs-home #form_sheld {
+    display: none !important;
+}
+
 #xhs-topbar {
     position: absolute;
     inset: 0;
@@ -786,11 +792,6 @@ body.xhs #send_but:not(.displayNone) {
         border: 0 !important;
         border-top: 1px solid #f0f0f0 !important;
     }
-}
-
-/* 首页没有输入内容时原生会隐藏发送键，设计稿要求常显 */
-body.xhs-home #send_but.displayNone {
-    display: flex !important;
 }
 
 /* ---------- 弹出面板（角色选择 / 地点） ---------- */
