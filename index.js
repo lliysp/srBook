@@ -3810,11 +3810,22 @@ function measureLayout() {
  *  小红书启动页是独立的一屏（style.css / 自定义 CSS 里的 body::after）。 */
 function decorateLoader() {}
 
+function syncViewportHeight() {
+    // 手机浏览器底部工具栏（地址栏）会盖住 100dvh 的最后一截：用 visualViewport 的真实高度。
+    // 抽屉 / #sheld 都按这个高度算，角色编辑页最底下的开场白 token 数才不会被挡住。
+    const height = Math.round(window.visualViewport?.height || window.innerHeight);
+    if (height > 0) document.body.style.setProperty('--xhs-vh', `${height}px`);
+}
+
 function boot() {
     if (state.booted) return;
     if (!document.getElementById('sheld')) return;
     state.booted = true;
     document.body.classList.add('xhs');
+    syncViewportHeight();
+    window.addEventListener('resize', syncViewportHeight);
+    window.visualViewport?.addEventListener('resize', syncViewportHeight);
+    window.visualViewport?.addEventListener('scroll', syncViewportHeight);
     buildTopbar();
     buildChatbar();
     buildChatMenu();

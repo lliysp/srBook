@@ -50,8 +50,8 @@ body.xhs-home #top-bar {
 /* 原生可能给 #sheld 写死 top，这里强制对齐到新的顶栏高度，否则内容会钻到栏下面 */
 body.xhs.xhs-home #sheld {
     top: var(--topBarBlockSize) !important;
-    height: calc(100dvh - var(--topBarBlockSize)) !important;
-    max-height: calc(100dvh - var(--topBarBlockSize)) !important;
+    height: calc(var(--xhs-vh, 100dvh) - var(--topBarBlockSize)) !important;
+    max-height: calc(var(--xhs-vh, 100dvh) - var(--topBarBlockSize)) !important;
 }
 
 /* 首页不要输入区：#xhs-app 是 #sheld 里的 flex 子项（insertBefore(app, form)），
@@ -1122,8 +1122,8 @@ body.xhs.xhs-chat #top-bar {
 
 body.xhs.xhs-chat #sheld {
     top: var(--topBarBlockSize) !important;
-    height: calc(100dvh - var(--topBarBlockSize)) !important;
-    max-height: calc(100dvh - var(--topBarBlockSize)) !important;
+    height: calc(var(--xhs-vh, 100dvh) - var(--topBarBlockSize)) !important;
+    max-height: calc(var(--xhs-vh, 100dvh) - var(--topBarBlockSize)) !important;
 }
 
 body.xhs.xhs-chat #top-settings-holder .drawer-toggle {
@@ -1422,8 +1422,8 @@ body.xhs.xhs-chat #xhs-chatbar {
     /* 抽屉按内容高度浮在页面上，手机上会露出下半截首页；统一成占满的二级页 */
     body.xhs .drawer-content.openDrawer {
         top: var(--topBarBlockSize) !important;
-        height: calc(100dvh - var(--topBarBlockSize)) !important;
-        max-height: calc(100dvh - var(--topBarBlockSize)) !important;
+        height: calc(var(--xhs-vh, 100dvh) - var(--topBarBlockSize)) !important;
+        max-height: calc(var(--xhs-vh, 100dvh) - var(--topBarBlockSize)) !important;
         border: 0 !important;
         border-radius: 0 !important;
         overflow-x: hidden;
