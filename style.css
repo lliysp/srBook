@@ -6341,3 +6341,15 @@ body.xhs #xhs-app button {
         font-size: 12px;
     }
 }
+
+/* 角色编辑 / 群组编辑 / 新建（挂到 body 上的原生面板）：上面已经有 48px 的自绘顶栏，
+   面板再留 52px padding-top + 空的热切换行，就是一段纯白空白。收掉，内容整体上移。 */
+@media (max-width: 768px) {
+    body.xhs-panel-edit > .drawer-content.is-xhs-top {
+        padding-top: 6px !important;
+    }
+
+    body.xhs-panel-edit > .drawer-content.is-xhs-top #CharListButtonAndHotSwaps {
+        display: none !important;
+    }
+}
