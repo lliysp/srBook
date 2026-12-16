@@ -471,6 +471,10 @@ const ui = {
     keepOrder: false,   // 选择当前设定后先别重排，避免行跳动
 };
 
+// 用户列表多选（只活在当前打开期间，离开页面就清空）
+let peopleSelectMode = false;
+const peopleSelected = new Set();
+
 function viewNode(name) {
     return shell ? shell.querySelector(`.xhs-p-view[data-view="${name}"]`) : null;
 }
@@ -517,6 +521,12 @@ function ensureShell() {
                 <i class="fa-solid fa-magnifying-glass"></i>
                 <input type="search" data-role="search" placeholder="搜索用户" autocomplete="off" enterkeyhint="search">
             </div>
+            <div class="xhs-p-selectbar" data-role="selectbar" hidden>
+                <span class="xhs-p-select-count">已选 <b data-people-selected-count>0</b> 人</span>
+                <button type="button" data-act="people-select-all">全选</button>
+                <button type="button" data-act="people-select-cancel">取消</button>
+                <button type="button" class="xhs-p-select-move" data-act="people-select-move" disabled>移动到文件夹</button>
+            </div>
             <div class="xhs-p-chiprow" data-role="chiprow">
                 <div class="xhs-p-chips" data-role="chips"></div>
                 <button class="xhs-p-chip is-more" data-act="folder-manage" title="文件夹管理"><i class="fa-solid fa-angle-down"></i></button>
@@ -550,6 +560,7 @@ function ensureShell() {
 function openPeople() {
     if (!isMobile()) return;
     if (document.body.classList.contains('xhs-group-editor')) closeNativePanel({ silent: true });
+    resetPeopleSelection();
     const node = ensureShell();
     if (!node) return;
     syncViewport();
@@ -568,6 +579,7 @@ function openPeople() {
 }
 
 function closePeople() {
+    resetPeopleSelection();
     // 只有列表真的开着时才顺带收掉借来的原生面板。
     // 进群组编辑时 mountNativePanel() 会先 closePeople() 把 opened 置 false，紧接着 openGroupById()
     // 进了群聊 → index.js 的 updateMode() 换页清理又调一次 closePeople()；
@@ -591,12 +603,14 @@ function currentTab() {
 function filteredRows() {
     const s = store();
     let rows = personaRows();
-    if (s.peopleTab === 'following') {
-        rows = rows.filter(row => row.following);
-    } else if (s.peopleFolder === 'none') {
-        rows = rows.filter(row => !row.folder);
-    } else {
-        rows = rows.filter(row => row.folder === s.peopleFolder);
+    if (!peopleSelectMode) {
+        if (s.peopleTab === 'following') {
+            rows = rows.filter(row => row.following);
+        } else if (s.peopleFolder === 'none') {
+            rows = rows.filter(row => !row.folder);
+        } else {
+            rows = rows.filter(row => row.folder === s.peopleFolder);
+        }
     }
     const query = ui.query.trim().toLowerCase();
     if (query) rows = rows.filter(row => row.name.toLowerCase().includes(query));
@@ -641,15 +655,71 @@ function renderChips() {
 }
 
 function renderRow(row) {
-    return `<div class="xhs-p-row ${row.isCurrent ? 'is-current' : ''}" data-id="${escapeHtml(row.id)}">
+    const selected = peopleSelectMode && peopleSelected.has(row.id);
+    return `<div class="xhs-p-row ${row.isCurrent ? 'is-current' : ''}${peopleSelectMode ? ' is-selectable' : ''}${selected ? ' is-selected' : ''}" data-id="${escapeHtml(row.id)}">
+        ${peopleSelectMode ? `<span class="xhs-p-check" aria-hidden="true">${selected ? '✓' : ''}</span>` : ''}
         <img class="xhs-p-avatar" src="${escapeHtml(row.thumb)}" alt="" loading="lazy">
         <div class="xhs-p-main">
             <div class="xhs-p-name"><span class="xhs-p-name-text">${escapeHtml(row.name)}</span>${row.isCurrent ? '<span class="xhs-p-cur">当前</span>' : ''}</div>
             <div class="xhs-p-sub">链接至: ${escapeHtml(connectionText(row.connections))}</div>
         </div>
-        <button class="xhs-p-follow ${row.following ? 'is-on' : ''}" data-act="follow" data-id="${escapeHtml(row.id)}">${row.following ? '已关注' : '关注'}</button>
-        <button class="xhs-p-more" data-act="menu" data-id="${escapeHtml(row.id)}" title="更多"><i class="fa-solid fa-ellipsis"></i></button>
+        ${peopleSelectMode ? '' : `<button class="xhs-p-follow ${row.following ? 'is-on' : ''}" data-act="follow" data-id="${escapeHtml(row.id)}">${row.following ? '已关注' : '关注'}</button>
+        <button class="xhs-p-more" data-act="menu" data-id="${escapeHtml(row.id)}" title="更多"><i class="fa-solid fa-ellipsis"></i></button>`}
     </div>`;
+}
+
+function resetPeopleSelection() {
+    peopleSelectMode = false;
+    peopleSelected.clear();
+}
+
+function syncPeopleSelectBar() {
+    const bar = shell?.querySelector('[data-role="selectbar"]');
+    if (!bar) return;
+    const count = bar.querySelector('[data-people-selected-count]');
+    if (count) count.textContent = String(peopleSelected.size);
+    const move = bar.querySelector('[data-act="people-select-move"]');
+    if (move) move.disabled = peopleSelected.size === 0;
+}
+
+function paintPeopleRow(rowEl, on) {
+    if (!rowEl) return;
+    rowEl.classList.toggle('is-selected', on);
+    const check = rowEl.querySelector('.xhs-p-check');
+    if (check) check.textContent = on ? '✓' : '';
+}
+
+function togglePeopleSelection(id) {
+    if (!peopleSelectMode || !id) return;
+    if (peopleSelected.has(id)) peopleSelected.delete(id);
+    else peopleSelected.add(id);
+    paintPeopleRow(shell?.querySelector(`.xhs-p-row[data-id="${CSS.escape(id)}"]`), peopleSelected.has(id));
+    syncPeopleSelectBar();
+}
+
+function selectAllPeople() {
+    if (!peopleSelectMode) return;
+    for (const row of personaRows()) peopleSelected.add(row.id);
+    for (const rowEl of shell?.querySelectorAll('.xhs-p-row[data-id]') || []) {
+        paintPeopleRow(rowEl, peopleSelected.has(rowEl.dataset.id));
+    }
+    syncPeopleSelectBar();
+}
+
+function openPeopleMovePicker() {
+    const ids = [...peopleSelected];
+    if (!ids.length) return;
+    const s = store();
+    const folders = [...s.folders].sort((a, b) => a.order - b.order);
+    openSheet('people-move', `
+        <header class="xhs-p-sheet-head">
+            <strong>移动 ${ids.length} 个用户到</strong>
+            <button class="xhs-p-icon" data-act="close-sheet"><i class="fa-solid fa-xmark"></i></button>
+        </header>
+        <div class="xhs-p-menu">
+            <button class="xhs-p-menu-item" data-act="people-move-to" data-folder="">未分组</button>
+            ${folders.map(folder => `<button class="xhs-p-menu-item" data-act="people-move-to" data-folder="${escapeHtml(folder.id)}">${escapeHtml(folder.name)}</button>`).join('')}
+        </div>`);
 }
 
 function renderList() {
@@ -660,6 +730,25 @@ function renderList() {
         tab.classList.toggle('is-active', tab.dataset.tab === s.peopleTab);
     });
     renderChips();
+    const selecting = peopleSelectMode;
+    const listView = viewNode('list');
+    if (listView) {
+        const titleNode = listView.querySelector('.xhs-p-title');
+        if (titleNode) titleNode.textContent = selecting ? '选择用户' : '用户';
+        const moreBtn = listView.querySelector('.xhs-p-icon[data-act="more"]');
+        if (moreBtn) moreBtn.hidden = selecting;
+        const newBtn = listView.querySelector('.xhs-p-icon[data-act="new-user"]');
+        if (newBtn) newBtn.hidden = selecting;
+        const tabsNode = listView.querySelector('.xhs-p-tabs');
+        if (tabsNode) tabsNode.hidden = selecting;
+        const chipRow = listView.querySelector('[data-role="chiprow"]');
+        if (chipRow) chipRow.hidden = selecting;
+        const metaNode = listView.querySelector('.xhs-p-meta');
+        if (metaNode) metaNode.hidden = selecting;
+        const selectBar = listView.querySelector('[data-role="selectbar"]');
+        if (selectBar) selectBar.hidden = !selecting;
+    }
+    syncPeopleSelectBar();
 
     const rows = filteredRows();
     // 切换「当前设定」时保持现有顺序，直到下次进列表 / 换筛选才重排
@@ -1118,7 +1207,8 @@ function openMore() {
             <button class="xhs-p-icon" data-act="close-sheet"><i class="fa-solid fa-xmark"></i></button>
         </header>
         <div class="xhs-p-menu">
-            <button class="xhs-p-menu-item" data-act="native-stats">使用统计</button>
+            <button class="xhs-p-menu-item" data-act="people-select">多选用户</button>
+        <button class="xhs-p-menu-item" data-act="native-stats">使用统计</button>
             <button class="xhs-p-menu-item" data-act="native-backup">备份</button>
             <button class="xhs-p-menu-item" data-act="native-restore">恢复</button>
         </div>`);
@@ -1534,7 +1624,15 @@ async function onClick(event) {
     }
 
     switch (act) {
-        case 'close': closePeople(); return;
+        case 'close': {
+            if (peopleSelectMode) {
+                resetPeopleSelection();
+                renderList();
+                return;
+            }
+            closePeople();
+            return;
+        }
         // ---------- 角色列表 ----------
         case 'char-more': openCharMore(); return;
         case 'char-menu': openCharMenu(actNode.dataset.cid); return;
@@ -1684,6 +1782,36 @@ async function onClick(event) {
         case 'native-char-manage': closeSheet(); document.getElementById('rm_button_characters')?.click(); return;
         case 'native-char-settings': closeSheet(); document.getElementById('char_management_button')?.click(); return;
         case 'more': openMore(); return;
+        case 'people-select': {
+            closeSheet('menu');
+            peopleSelectMode = true;
+            peopleSelected.clear();
+            ui.shown = PAGE_SIZE;
+            renderList();
+            return;
+        }
+        case 'people-select-all': selectAllPeople(); return;
+        case 'people-select-cancel': {
+            resetPeopleSelection();
+            renderList();
+            return;
+        }
+        case 'people-select-move': openPeopleMovePicker(); return;
+        case 'people-move-to': {
+            const folder = actNode.dataset.folder || '';
+            const s = store();
+            for (const id of peopleSelected) {
+                if (folder) s.assign[id] = folder;
+                else delete s.assign[id];
+            }
+            save();
+            closeSheet();
+            resetPeopleSelection();
+            ui.shown = PAGE_SIZE;
+            ui.keepOrder = false;
+            renderList();
+            return;
+        }
         case 'native-stats': closeSheet(); document.querySelector('.user_stats_button')?.click(); return;
         case 'native-backup': closeSheet(); document.getElementById('personas_backup')?.click(); return;
         case 'native-restore': closeSheet(); document.getElementById('personas_restore')?.click(); return;
@@ -1831,6 +1959,14 @@ async function onClick(event) {
         ui.keepOrder = false;
         renderList();
         return;
+    }
+
+    if (peopleSelectMode) {
+        const selRow = target.closest('#xhs-people .xhs-p-row[data-id]');
+        if (selRow) {
+            togglePeopleSelection(selRow.dataset.id);
+            return;
+        }
     }
 
     const row = target.closest('.xhs-p-row');
