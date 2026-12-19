@@ -735,24 +735,28 @@ body.xhs #send_but:not(.displayNone) {
 
     body.xhs #options .options-content a,
     body.xhs #extensionsMenu .extension_container > div,
-    body.xhs #extensionsMenu > div:not(.extension_container) {
+    body.xhs #extensionsMenu > div:not(.extension_container),
+    body.xhs #extensionsMenu .list-group-item {
         display: flex !important;
         align-items: center !important;
         gap: 10px;
         width: 100% !important;
         min-width: 0;
-        height: 34px;
-        padding: 0 10px !important;
+        /* 别写死 height：插件多了以后有些条目是两行/嵌套结构，会被 34px 裁掉压到下一行上 */
+        min-height: 34px;
+        height: auto;
+        padding: 6px 10px !important;
         border: 0 !important;
         border-radius: 8px !important;
         background: none !important;
         color: #1f1f1f !important;
         font-size: 13px !important;
-        line-height: 1 !important;
+        line-height: 1.25 !important;
         text-decoration: none !important;
         box-sizing: border-box;
         opacity: 1 !important;
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     /* 原生藏起来的条目（重复的「关闭聊天」、切换面板）别被我们的 display:flex 带出来 */
@@ -783,6 +787,14 @@ body.xhs #send_but:not(.displayNone) {
         margin: 0 !important;
         padding: 0 !important;
         border: 0 !important;
+    }
+
+    /* 有些插件把整组菜单塞进自己的容器里（不是 .extension_container），
+       之前会被上面「#extensionsMenu > div:not(.extension_container)」当成一行锁成 34px。 */
+    body.xhs #extensionsMenu > div:not(.extension_container):has(> .list-group-item) {
+        height: auto;
+        min-height: 0;
+        padding: 0 !important;
     }
 
     body.xhs #options .options-content hr {
