@@ -680,9 +680,19 @@ async function refresh(force = false) {
     }
     state.loading = true;
     try {
-        state.chats = await loadChats();
+        const chats = await loadChats();
+        // 早启动 + 大库/多插件时 8 秒可能还没等来 getCharacters：此时 normalize 会把对话全部滤掉，
+        // 不能把空数组当成“加载完成”缓存下来（否则首页一直空到下次 CHAT_CHANGED）。继续等。
+        if (!(ctx().characters || []).length) {
+            state.charWait = Math.min(state.charWait + 1, 19);
+            clearTimeout(state.charTimer);
+            state.charTimer = setTimeout(() => { void refresh(true); }, 400);
+            return;
+        }
+        state.chats = chats;
         state.loaded = true;
         state.charWait = 0;
+        clearTimeout(state.charTimer);
         pruneFavorites();
         // 新用户没有收藏时，直接落到「发现」，避免首屏空白
         if (favoriteCount() === 0 && state.tab === 'following') state.tab = 'discover';
@@ -3915,8 +3925,20 @@ function start() {
         console.warn('[XHS] 用户管理初始化失败', error);
     }
     // 4 秒揭幕兜底已经不在这里了：它紧跟在 mountSplash() 后面注册，更早、更可靠
+    // 脚本可能在酒馆 getCharacters 之前就跑完 boot（readyState 不是 loading 时走下面的立即 boot）。
+    // 到 APP_READY 时角色列表才是齐的：如果早启动把首页加载成了空的，这里强制重拉一次。
     if (c.eventTypes?.APP_READY) {
-        c.eventSource.on(c.eventTypes.APP_READY, boot);
+        c.eventSource.on(c.eventTypes.APP_READY, () => {
+            if (!state.booted) {
+                boot();
+                return;
+            }
+            if (state.loaded && state.chats.length) return;
+            state.loaded = false;
+            state.charWait = 0;
+            clearTimeout(state.charTimer);
+            updateMode();
+        });
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', boot, { once: true });
