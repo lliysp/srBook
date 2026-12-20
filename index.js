@@ -2895,13 +2895,82 @@ function syncSidebar() {
     }
 }
 
+// ---- DEBUG：侧栏打开耗时诊断（只在地址带 #xhsdebug 时启用；正常使用完全不跑） ----
+// 打开侧栏后 1.1s 内记录：同步耗时、每帧时间、LoAF（阻塞/样式布局/渲染 + 脚本归因）、longtask、头像是否首次设 src/加载耗时。
+function beginSidebarDiag(bar) {
+    if (!DEBUG) return null;
+    const t0 = performance.now();
+    const img = bar.querySelector('.xhs-sb-user-avatar img');
+    const diag = {
+        n: (beginSidebarDiag.seq = (beginSidebarDiag.seq || 0) + 1),
+        t0, frames: [], loaf: [], tasks: [],
+        prevSrc: img ? img.getAttribute('src') : null,
+        img, imgLoadMs: null, imgChanged: false, totalMs: 0,
+    };
+    if (img) {
+        diag.onImgLoad = () => { diag.imgLoadMs = Math.round(performance.now() - t0); };
+        img.addEventListener('load', diag.onImgLoad);
+    }
+    try {
+        diag.poLoaf = new PerformanceObserver(list => {
+            for (const e of list.getEntries()) {
+                const end = e.startTime + e.duration;
+                diag.loaf.push({
+                    dur: Math.round(e.duration),
+                    block: Math.round(e.blockingDuration || 0),
+                    style: e.styleAndLayoutStart ? Math.round(end - e.styleAndLayoutStart) : 0,
+                    render: e.renderStart ? Math.round(end - e.renderStart) : 0,
+                    scripts: (e.scripts || []).slice(0, 3).map(s => `${(String(s.sourceURL || '').split('/').pop().split('?')[0]) || '?'}:${s.sourceFunctionName || s.invoker || '?'} ${Math.round(s.duration)}ms`).join(' | '),
+                });
+            }
+        });
+        diag.poLoaf.observe({ type: 'long-animation-frame', buffered: false });
+    } catch { /* 旧 Chromium 没有 LoAF */ }
+    try {
+        diag.poTask = new PerformanceObserver(list => {
+            for (const e of list.getEntries()) diag.tasks.push(Math.round(e.duration));
+        });
+        diag.poTask.observe({ type: 'longtask', buffered: false });
+    } catch { /* ignore */ }
+    const tick = () => {
+        const t = Math.round(performance.now() - t0);
+        diag.frames.push(t);
+        if (t < 1100) requestAnimationFrame(tick);
+        else finishSidebarDiag(diag);
+    };
+    requestAnimationFrame(tick);
+    return diag;
+}
+
+function finishSidebarDiag(diag) {
+    try { diag.poLoaf?.disconnect(); } catch { /* ignore */ }
+    try { diag.poTask?.disconnect(); } catch { /* ignore */ }
+    if (diag.img && diag.onImgLoad) diag.img.removeEventListener('load', diag.onImgLoad);
+    diag.imgChanged = Boolean(diag.img && diag.img.getAttribute('src') !== diag.prevSrc);
+    const gaps = diag.frames.slice(1).map((t, i) => t - diag.frames[i]);
+    const lines = [];
+    lines.push(`侧栏#${diag.n} 同步${diag.totalMs}ms 首帧${diag.frames[0] ?? '?'}ms 最大帧间隔${gaps.length ? Math.max(...gaps) : 0}ms 节点${document.getElementsByTagName('*').length} 消息${document.querySelectorAll('#chat .mes').length}`);
+    lines.push(`头像 ${diag.imgChanged ? 'src变了→' + String(diag.img.getAttribute('src') || '').slice(-36) : 'src没变'} load ${diag.imgLoadMs ?? '-'}ms`);
+    if (diag.loaf.length) {
+        for (const e of diag.loaf.slice(0, 4)) lines.push(`LoAF ${e.dur}ms 阻塞${e.block} 样式${e.style} 渲染${e.render}${e.scripts ? ' ← ' + e.scripts : ''}`);
+    } else {
+        lines.push('LoAF 无');
+    }
+    if (diag.tasks.length) lines.push(`longtask ${diag.tasks.join(', ')}ms`);
+    lines.push('帧(ms) ' + diag.frames.slice(0, 22).join(' '));
+    showDebug(lines.join('\n'));
+    console.info('[XHS sidebar diag]', diag);
+}
+
 function openSidebar() {
     buildSidebar();
     const bar = document.getElementById('xhs-sidebar');
     if (!bar) return;
+    const diag = beginSidebarDiag(bar);
     syncSidebar();
     closeChatMenu();
     bar.classList.add('is-open');
+    if (diag) diag.totalMs = Math.round(performance.now() - diag.t0);
 }
 
 function closeSidebar() {
