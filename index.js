@@ -216,7 +216,8 @@ function showDebug(text) {
     if (!box) {
         box = document.createElement('div');
         box.id = 'xhs-debug';
-        box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#111;color:#0f0;'
+        // 用 top 定位：ST 的 html 高度是 0，fixed 包含块是 0 高，写 bottom:0 会跑到视口上方看不见
+        box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#111;color:#0f0;'
             + 'font:11px/1.4 monospace;padding:4px 8px;white-space:pre-wrap;max-height:40vh;overflow:auto';
         document.body.appendChild(box);
     }
