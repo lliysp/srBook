@@ -1952,7 +1952,9 @@ function currentUser() {
 }
 
 function isSidebarOpen() {
-    return document.body.classList.contains('xhs-sidebar-open');
+    // 不要用 body 上的 class 记状态：body 的 class 一变，浏览器要对整页（长对话几万个节点）
+    // 重新匹配样式，长对话里点开侧栏会先卡 100ms+ 才动。侧栏自己的 .is-open 就够判断了。
+    return Boolean(document.getElementById('xhs-sidebar')?.classList.contains('is-open'));
 }
 
 function buildSidebar() {
@@ -2900,12 +2902,10 @@ function openSidebar() {
     syncSidebar();
     closeChatMenu();
     bar.classList.add('is-open');
-    document.body.classList.add('xhs-sidebar-open');
 }
 
 function closeSidebar() {
     document.getElementById('xhs-sidebar')?.classList.remove('is-open');
-    document.body.classList.remove('xhs-sidebar-open');
 }
 
 // ---------------------------------------------------------------- 原生抽屉转发
