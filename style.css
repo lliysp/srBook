@@ -2600,8 +2600,12 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
     }
 
     body.xhs #left-nav-panel #completion_prompt_manager_list {
-        padding: 8px 8px !important;
+        padding: 8px !important;
         margin: 4px 0 !important;
+        /* 与 weBlog 的预设条目一致：白底 + 卡片之间的间距，不再用灰底/横线 */
+        gap: 8px !important;
+        background: #fff !important;
+        color: #1f1f1f !important;
     }
 
     /* 「预设条目」这块的底色原来跟着 --black30a（≈#f5f5f5），压得有点重；
@@ -2613,12 +2617,61 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
     }
 
     body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt {
+        position: relative;
         display: flex;
         align-items: center;
         gap: 4px;
-        font-size: .86em;
+        width: 100% !important;
+        min-height: 42px;
+        margin: 0 !important;
+        font-size: .88em;
+        background: #fff !important;
+        border: 1px solid #e5e5e5 !important;
+        border-radius: 10px !important;
+        box-shadow: none !important;
+        box-sizing: border-box;
         /* 左边留 20px 给绝对定位的拖动把手，否则「☰」会压在文字上 */
-        padding: 6px 2px 6px 20px !important;
+        padding: 9px 10px 9px 26px !important;
+    }
+
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt.completion_prompt_manager_prompt_disabled {
+        background: #fcfcfc !important;
+        border-color: #ededed !important;
+    }
+
+    /* 表头「名称 / Token」：压成一行小灰字紧贴第一张卡片。
+       原生表头下还有一条 <hr> 分隔行；卡片自己有边框，这条线既多余又把表头撑远 */
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_list_head {
+        display: grid !important;
+        /* 两列：名称在左、Token 贴右；不再用原生三列网格（空列会把 Token 挤到下一行） */
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        align-items: center;
+        column-gap: 0 !important;
+        width: 100% !important;
+        height: 22px !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        /* 与下方卡片对齐：卡片左 20 + 名称左内边距 26 = 47；token 右边缘 = 355 */
+        padding: 0 11px 0 27px !important;
+        color: #9a9a9a !important;
+        font-size: 12px !important;
+        line-height: 18px !important;
+        box-sizing: border-box;
+    }
+
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_list_head > span:empty {
+        display: none !important;
+    }
+
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_list_head .prompt_manager_prompt_tokens {
+        color: #9a9a9a !important;
+        font-size: 12px !important;
+        line-height: 18px !important;
+        text-align: right !important;
+    }
+
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_list_separator {
+        display: none !important;
     }
 
     /* 手机端排序只能抓这个手柄（PromptManager 里 handle: isMobile() ? '.drag-handle' : null），
@@ -2626,12 +2679,12 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
     body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt > .drag-handle {
         display: flex !important;
         position: absolute;
-        left: 0;
+        left: 5px;
         top: 0;
         height: 100%;
         align-items: center;
         justify-content: center;
-        width: 18px;
+        width: 16px;
         padding: 0;
         color: #c2c2c2;
         font-size: 13px;
@@ -6448,4 +6501,35 @@ body.xhs #xhs-app button {
         color: #c9c9c9;
         opacity: 1;
     }
+}
+
+/* 预设条目拖动时的插入位置：柏宝箱默认是带硬描边和光晕的 2px 粗线。
+   这里只覆盖皮肤样式：压成一条从两端淡出的细红线，两端各留一颗小圆点。 */
+body.xhs .bai-bai-toolkit-preset-drag-indicator {
+    height: 2px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, rgba(255, 36, 66, 0) 0%, rgba(255, 36, 66, .28) 9%, #ff2442 50%, rgba(255, 36, 66, .28) 91%, rgba(255, 36, 66, 0) 100%) !important;
+    box-shadow: 0 0 5px rgba(255, 36, 66, .22), 0 1px 1px rgba(0, 0, 0, .06) !important;
+    opacity: .95;
+}
+
+body.xhs .bai-bai-toolkit-preset-drag-indicator::before,
+body.xhs .bai-bai-toolkit-preset-drag-indicator::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #ff2442;
+    box-shadow: 0 0 0 2px rgba(255, 36, 66, .12);
+    transform: translateY(-50%);
+}
+
+body.xhs .bai-bai-toolkit-preset-drag-indicator::before {
+    left: -2px;
+}
+
+body.xhs .bai-bai-toolkit-preset-drag-indicator::after {
+    right: -2px;
 }
