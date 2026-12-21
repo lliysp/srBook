@@ -2711,6 +2711,21 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         color: #b0b0b0;
     }
 
+    /* token 数值用固定宽度的右对齐数字列：长短不同时数字右缘齐，开关/编辑图标也不再左右漂。
+       4em 可容纳最多 6 位数字；同时覆盖柏宝箱的 max-content，非柏宝箱界面同样有效。 */
+    body.xhs #left-nav-panel #completion_prompt_manager_list > li.completion_prompt_manager_prompt > .prompt_manager_prompt_tokens {
+        flex: 0 0 4em !important;
+        inline-size: 4em !important;
+        width: 4em !important;
+        min-inline-size: 4em !important;
+        max-inline-size: 4em !important;
+        box-sizing: border-box;
+        text-align: right !important;
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum" 1;
+        white-space: nowrap;
+    }
+
     /* 条目工具栏（链接 / 关闭 / 导入 / 导出 / 重置 / 新增）：不要灰底和描边，只留图标 */
     body.xhs #left-nav-panel #completion_prompt_manager .menu_button {
         background: none !important;
