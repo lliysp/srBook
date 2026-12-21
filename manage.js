@@ -18,9 +18,9 @@ const PEOPLE_ID = 'xhs-people';
 const PAGE_SIZE = 40;
 
 // 角色世界书：直接用原生导出的活引用和写入函数，不自己维护一份（路径相对本模块，兼容反代子路径）
-import { world_info, charSetAuxWorlds } from '../../../world-info.js';
+import { world_info } from '../../../world-info.js';
 // 只把表单填成这个人，不动「当前角色」、也不加载聊天（原生导出，和世界书同一个思路）
-import { select_selected_character, setCharacterId, printCharacters } from '../../../../script.js';
+import { select_selected_character, setCharacterId, printCharacters, saveSettings } from '../../../../script.js';
 // 回退到原生用户面板时要先把人设列表渲染出来（面板一打开才有内容）
 import { getUserAvatars, setUserAvatar } from '../../../personas.js';
 // 群组编辑用原生面板，不自绘
@@ -3240,7 +3240,7 @@ async function exportCharacter(id) {
     }
 }
 
-/** 设置世界书：主要 + 附加，两边都直接写原生数据（charSetAuxWorlds 是原生导出的） */
+/** 设置世界书：主要写角色卡 PNG，附加写原生 world_info.charLore；两边都确认成功后才提示已保存 */
 let worldDraft = null;
 
 function worldKeyOf(id) {
@@ -3291,14 +3291,13 @@ async function saveWorldSheet() {
     if (!draft) return;
     worldDraft = null;
     closeSheet('menu');
-    await applyPrimaryWorld(draft.id, draft.primary, { quiet: true });
-    try {
-        charSetAuxWorlds(draft.key, [...draft.extras]);
-        toast('success', '已保存');
-    } catch (error) {
-        console.warn('[XHS] 附加世界书保存失败', error);
-        toast('error', '附加世界书保存失败');
+    const primarySaved = await applyPrimaryWorld(draft.id, draft.primary, { quiet: true });
+    if (!primarySaved) {
+        toast('error', '设置失败，请用原生面板');
+        return;
     }
+    const extrasSaved = await applyAuxWorlds(draft.key, [...draft.extras]);
+    if (extrasSaved) toast('success', '已保存');
 }
 
 async function applyPrimaryWorld(id, world, { quiet = false } = {}) {
@@ -3307,9 +3306,14 @@ async function applyPrimaryWorld(id, world, { quiet = false } = {}) {
         const response = await fetch('/api/characters/merge-attributes', {
             method: 'POST',
             headers: c.getRequestHeaders(),
-            body: JSON.stringify({ avatars: [id], data: { extensions: { world } } }),
+            // 单角色模式失败才返回非 2xx；批量模式校验失败也可能 200 + failed:[id]
+            body: JSON.stringify({ avatar: id, data: { extensions: { world } } }),
         });
-        if (!response.ok) throw new Error('merge failed');
+        if (!response.ok) {
+            let detail = '';
+            try { detail = (await response.json())?.message || ''; } catch { /* 非 JSON 响应 */ }
+            throw new Error(detail || `merge failed: HTTP ${response.status}`);
+        }
         const character = charactersOf().find(item => item.avatar === id);
         if (character) {
             character.data = character.data || {};
@@ -3326,6 +3330,69 @@ async function applyPrimaryWorld(id, world, { quiet = false } = {}) {
         if (!quiet) toast('error', '设置失败，请用原生面板');
         return false;
     }
+}
+
+/** 等待原生设置保存真正成功。saveSettings 自己吞异常，只能靠 SETTINGS_UPDATED 事件确认。 */
+function saveSettingsConfirmed(timeout = 5000) {
+    const c = ctx();
+    const source = c.eventSource;
+    const type = c.eventTypes?.SETTINGS_UPDATED;
+    if (!source || !type || typeof source.on !== 'function') {
+        return saveSettings().then(() => true, () => false);
+    }
+    return new Promise(resolve => {
+        let done = false;
+        let timer = null;
+        const finish = ok => {
+            if (done) return;
+            done = true;
+            if (timer) clearTimeout(timer);
+            source.removeListener?.(type, onSaved);
+            resolve(ok);
+        };
+        const onSaved = () => finish(true);
+        timer = setTimeout(() => finish(false), timeout);
+        source.on(type, onSaved);
+        Promise.resolve(saveSettings()).catch(() => finish(false));
+    });
+}
+
+/** 附加世界书写入原生 world_info.charLore，并等真正落盘；失败就回滚，不能假报已保存。
+ *  不直接调 charSetAuxWorlds：menu_type 残留 create 时它会写到 create_save.extra_books。 */
+async function applyAuxWorlds(key, books) {
+    if (!key) {
+        toast('error', '附加世界书保存失败');
+        return false;
+    }
+    const prev = Array.isArray(world_info.charLore)
+        ? JSON.parse(JSON.stringify(world_info.charLore))
+        : null;
+    const charLore = Array.isArray(world_info.charLore) ? world_info.charLore : [];
+    const idx = charLore.findIndex(entry => entry.name === key);
+    const next = [...new Set((Array.isArray(books) ? books : []).filter(Boolean).map(String))];
+    if (next.length === 0) {
+        if (idx !== -1) charLore.splice(idx, 1);
+    } else if (idx === -1) {
+        charLore.push({ name: key, extraBooks: next });
+    } else {
+        charLore[idx] = { ...charLore[idx], extraBooks: next };
+    }
+    world_info.charLore = charLore;
+    const saved = await saveSettingsConfirmed();
+    if (!saved) {
+        if (prev === null) delete world_info.charLore;
+        else world_info.charLore = prev;
+        toast('error', '附加世界书保存失败');
+        return false;
+    }
+    // 关联世界书属于世界书设置。补发原生 WORLDINFO_SETTINGS_UPDATED，让预设 token 刷新
+    // 走插件的快速调度，而不是只依赖保存设置触发的 SETTINGS_UPDATED。
+    try {
+        const c = ctx();
+        const type = c.eventTypes?.WORLDINFO_SETTINGS_UPDATED;
+        if (type && typeof c.eventSource?.emit === 'function') void c.eventSource.emit(type);
+    } catch { /* 通知失败不影响已保存的设置 */ }
+    return true;
 }
 
 async function deleteCharacter(id) {
@@ -3408,6 +3475,3 @@ export function openPersonaProfile(id) {
     openPeople();
     if (id) openProfile(id);
 }
-
-
-
