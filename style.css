@@ -2911,15 +2911,20 @@ body.xhs.xhs-chat #chat .xhs-note-image-add {
         display: none !important;
     }
 
-    /* 勾选框：回到「灰底 + 深灰勾」那一版（用户明确要这版，别再改成白底灰框） */
-    body.xhs .drawer-content :where(input[type="checkbox"], input[type="radio"]) {
+    /* 勾选框：回到「灰底 + 深灰勾」那一版（用户明确要这版，别再改成白底灰框）。
+       原生正则在 dialog.popup 里，不在 .drawer-content 里，也要套用同一套颜色。 */
+    body.xhs .drawer-content :where(input[type="checkbox"], input[type="radio"]),
+    body.xhs :where(dialog.popup, #dialogue_popup) input[type="checkbox"] {
         background-color: #d9d9d9 !important;
         border-radius: 4px !important;
         color: #3a3a3a !important;
     }
 
-    /* 勾选标记跟着走深灰，浅底上才看得见 */
-    body.xhs .drawer-content input[type="checkbox"]::before {
+    /* 勾选标记跟着走深灰，浅底上才看得见。
+       全局灰阶后 --SmartThemeCheckboxTickColor 是白色；弹窗不在 drawer-content 的覆盖范围内，
+       必须显式指定伪元素颜色，否则状态已经变了但勾号不可见。 */
+    body.xhs .drawer-content input[type="checkbox"]::before,
+    body.xhs :where(dialog.popup, #dialogue_popup) input[type="checkbox"]::before {
         box-shadow: inset 1em 1em #3a3a3a !important;
     }
 
