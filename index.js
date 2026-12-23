@@ -3862,14 +3862,16 @@ function boot() {
         if (isSidebarOpen()) closeSidebar();
         if (isLookOpen()) closeLook();
     });
-    // 世界书的多选（全局世界书 + 条目编辑里的筛选）：焦点还在 select 上时，Chromium 用系统高亮
-    // 画选中行（深灰/黑条），只有失焦后才轮到 accent-color。选完立刻 blur，让样式马上生效。
+    // 原生多选（全局世界书 + 世界书条目筛选 + 预设提示词的触发器）：焦点还在 select 上时，
+    // Chromium 用系统高亮画选中行（深灰/黑条），只有失焦后才轮到 accent-color。
+    // 选完立刻 blur，让样式马上生效。
     document.addEventListener('change', event => {
         const target = event.target;
         if (!(target instanceof HTMLElement)) return;
-        const isEntryFilter = target instanceof HTMLSelectElement && target.multiple
-            && target.closest('.world_entry_edit');
-        if (target.id === 'world_info' || isEntryFilter) target.blur();
+        const isThemedMultiSelect = target instanceof HTMLSelectElement && target.multiple
+            && (target.closest('.world_entry_edit')
+                || target.id === 'completion_prompt_manager_popup_entry_form_injection_trigger');
+        if (target.id === 'world_info' || isThemedMultiSelect) target.blur();
     }, true);
 
     // 抽屉开关只改 class，靠这个把 ✕ 状态跟上
