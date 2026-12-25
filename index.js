@@ -12,7 +12,8 @@
  *   - ☰ / ‹ 打开自绘侧栏（#xhs-sidebar），九个入口转发原生抽屉
  */
 
-import { initManage, openPeople, openPersonaProfile, openCharacters, closePeople, openNativeCharactersPanel, openNativePeoplePanel } from './manage.js';
+import { initManage, openPeople, openPersonaProfile, openCharacters, closePeople, openNativeCharactersPanel, openNativePeoplePanel, getStatusProfile, formatStatusCount } from './manage.js';
+import { initStatusBar } from './status.js';
 // 原生只允许滑「最后一楼」；历史楼层要翻版本只能自己改 swipe_id 再重画
 import { syncMesToSwipe, syncSwipeToMes, updateMessageElement, saveChatConditional } from '../../../../script.js';
 
@@ -36,6 +37,7 @@ const state = {
     charWait: 0,      // 等 characters 加载的重试次数（见 refresh）
     charTimer: 0,
 };
+let statusBar = null;
 
 // 记住上次待的 tab：从聊天退出来回到原来那一页，而不是每次都跳「关注」
 try {
@@ -244,6 +246,7 @@ const DEFAULT_LOOK = {
     fontId: '',
     fonts: [],
     globalFont: false,
+    statusTail: false,
 };
 const ACCENTS = ['#ff2442', '#f0386b', '#ff7a1a', '#2f6bff', '#12a15c', '#1f1f1f'];
 // 旧版把字体存在 look.fontUrl/fontName 里，迁移进 fonts 之后要把旧字段删掉；
@@ -294,6 +297,7 @@ function settings() {
     s.look.size = Number.isFinite(size) ? Math.max(13, Math.min(20, Math.round(size))) : DEFAULT_LOOK.size;
     if (!ACCENTS.includes(s.look.accent)) s.look.accent = DEFAULT_LOOK.accent;
     if (!['default', 'song', 'custom'].includes(s.look.font)) s.look.font = 'default';
+    if (typeof s.look.statusTail !== 'boolean') s.look.statusTail = DEFAULT_LOOK.statusTail;
 
     // 自定义字体列表：字体字节在 IndexedDB（见 idbFontPut），这里只存 id / 名字；
     // 老数据里只有 fontUrl，收进 fonts 时保留 url 作为兜底来源（下次用的时候会顺手缓存到本地）
@@ -383,6 +387,7 @@ function applyLook() {
     const root = document.documentElement;
     if (look.globalFont && family) root.style.setProperty('--mainFontFamily', family);
     else root.style.removeProperty('--mainFontFamily');
+    statusBar?.sync(true);
 }
 
 /** 用户上传的字体用一次 <style> 注入 @font-face */
@@ -409,6 +414,7 @@ function setLook(patch) {
         look.font = patch.font;
     }
     if (typeof patch.globalFont === 'boolean') look.globalFont = patch.globalFont;
+    if (typeof patch.statusTail === 'boolean') look.statusTail = patch.statusTail;
     saveSettings();
     applyLook();
     renderLook();
@@ -2184,6 +2190,67 @@ function installSliderGuards() {
     }
 }
 
+let promptToggleFastInstalled = false;
+
+/**
+ * 原生每次点提示词开关都会重建整份 prompt 列表再保存整份设置，手机上条目一多就卡。
+ * 这里只改当前行和内存里的 enabled，再走原生 saveSettingsDebounced；不写 prompt_order 快照，
+ * 也不重建列表。用面板捕获监听：百宝箱等扩展若已在 document 捕获并处理，就不会走到这里。
+ */
+function installPromptToggleFastPath() {
+    if (promptToggleFastInstalled) return;
+    const panel = document.getElementById('left-nav-panel');
+    if (!panel) return;
+    promptToggleFastInstalled = true;
+    panel.dataset.xhsFastPromptToggle = '1';
+    panel.addEventListener('click', event => {
+        const target = event.target instanceof Element ? event.target : null;
+        const toggle = target?.closest('#completion_prompt_manager_list .prompt-manager-toggle-action');
+        if (!toggle) return;
+        const row = toggle.closest('li.completion_prompt_manager_prompt[data-pm-identifier]');
+        const promptId = row?.dataset.pmIdentifier;
+        if (!row || !promptId) return;
+
+        const lists = ctx().chatCompletionSettings?.prompt_order;
+        if (!Array.isArray(lists)) return;
+        const renderedIds = new Set(Array.from(
+            document.querySelectorAll('#completion_prompt_manager_list > li.completion_prompt_manager_prompt[data-pm-identifier]'),
+            node => node.dataset.pmIdentifier,
+        ));
+        const orderList = lists.find(list => Array.isArray(list?.order)
+            && list.order.length === renderedIds.size
+            && list.order.every(entry => entry && renderedIds.has(entry.identifier)));
+        const orderEntry = orderList?.order.find(entry => entry?.identifier === promptId);
+        if (!orderEntry) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+
+        orderEntry.enabled = !orderEntry.enabled;
+        row.classList.toggle('completion_prompt_manager_prompt_disabled', !orderEntry.enabled);
+        toggle.classList.toggle('fa-toggle-on', orderEntry.enabled);
+        toggle.classList.toggle('fa-toggle-off', !orderEntry.enabled);
+
+        const tokenCell = row.querySelector('.prompt_manager_prompt_tokens');
+        if (tokenCell) {
+            if (!orderEntry.enabled) {
+                if (tokenCell.dataset.xhsTokenBefore === undefined) tokenCell.dataset.xhsTokenBefore = tokenCell.innerHTML;
+                tokenCell.textContent = '-';
+            } else if (tokenCell.dataset.xhsTokenBefore !== undefined) {
+                tokenCell.innerHTML = tokenCell.dataset.xhsTokenBefore;
+                delete tokenCell.dataset.xhsTokenBefore;
+            }
+        }
+
+        try {
+            ctx().saveSettingsDebounced();
+        } catch {
+            /* 保存仍按原生路径走；失败时不改回去，等原生下一次保存 */
+        }
+    }, true);
+}
+
 /** 防抖的 DOM 监听（预设名、条目数要跟着原生变化） */function observeElement(target, callback) {
     if (!target || typeof MutationObserver !== 'function') return;
     let pending = 0;
@@ -2320,6 +2387,7 @@ function buildAiFolds() {
 /** 启动：装监听 + 因为面板 DOM 可能晚到，重试几次 */
 function bootAiFolds() {
     installSliderGuards();
+    installPromptToggleFastPath();
     let attempts = 0;
     const tick = () => {
         attempts += 1;
@@ -2579,6 +2647,13 @@ function buildLook() {
                     <button class="xhs-look-link" data-look="theme-colors">去「用户设置 · 主题颜色 · 主要文本」改</button>
                     <p class="xhs-look-note">斜体 / 引用 / 链接也跟随主题颜色；界面底色固定白色。</p>
                 </div>
+                <div class="xhs-look-group">
+                    <div class="xhs-look-row">
+                        <span class="xhs-look-label">尾部状态栏</span>
+                        <button type="button" class="xhs-look-toggle" data-look="status-tail" role="switch" aria-checked="false" aria-label="尾部状态栏"><span class="xhs-look-toggle-text">关闭</span></button>
+                    </div>
+                    <p class="xhs-look-note">AI 回复里带 &lt;wb-status&gt;{...}&lt;/wb-status&gt; 时，末尾的折叠评论占位可以打开这一楼的状态主页；其它有状态的旧楼点头像。</p>
+                </div>
             </div>
             <input type="file" class="xhs-look-font-file" accept=".ttf,.otf,.woff,.woff2" hidden>
         </section>
@@ -2660,6 +2735,10 @@ function buildLook() {
         }
         if (action === 'global-font') {
             setLook({ globalFont: !settings().look.globalFont });
+            return;
+        }
+        if (action === 'status-tail') {
+            setLook({ statusTail: !settings().look.statusTail });
             return;
         }
         if (action === 'theme-colors') {
@@ -2801,6 +2880,16 @@ function renderLook() {
         const fallback = document.body.classList.contains('xhs-text-fallback');
         hint.textContent = fallback ? '主题里偏浅，已用 #222' : '跟随主题设置';
         hint.classList.toggle('is-warn', fallback);
+    }
+
+    const statusToggle = box.querySelector('[data-look="status-tail"]');
+    if (statusToggle) {
+        const on = Boolean(look.statusTail);
+        statusToggle.classList.toggle('is-on', on);
+        statusToggle.setAttribute('aria-checked', String(on));
+        const text = statusToggle.querySelector('.xhs-look-toggle-text');
+        const label = on ? '开启' : '关闭';
+        if (text && text.textContent !== label) text.textContent = label;
     }
 }
 
@@ -3763,6 +3852,8 @@ function updateMode() {
         syncButtonBars();
     }
     if (home) void refresh(!state.loaded);
+    if (!chatOpen) statusBar?.closeOverlay();
+    statusBar?.schedule(100);
 }
 
 /** 编辑态时把「确认」按钮顶到最右（原生样式会覆盖 CSS，这里直接用内联 !important） */
@@ -3831,6 +3922,16 @@ function boot() {
     buildVersionSheet();
     buildSidebar();
     buildLook();
+    statusBar = initStatusBar({
+        ctx,
+        formatCount: formatStatusCount,
+        getProfile: getStatusProfile,
+        getSwitch: () => Boolean(settings().look.statusTail),
+        isChat: () => document.body.classList.contains('xhs-chat'),
+        onOpen: () => {
+            closeChatMenu();
+        },
+    });
     applyLook();
     syncTextColor();
     buildApp();

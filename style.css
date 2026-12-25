@@ -6586,3 +6586,364 @@ body.xhs .bai-bai-toolkit-preset-drag-indicator::before {
 body.xhs .bai-bai-toolkit-preset-drag-indicator::after {
     right: -2px;
 }
+
+/* ============================================================
+   尾部状态栏（status.js）：尾部占位/头像入口 + 小红书风状态主页浮层
+   ============================================================ */
+
+#xhs-look .xhs-look-toggle {
+    flex: 0 0 auto;
+    min-width: 58px;
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 15px;
+    background: #d9d9d9;
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 30px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#xhs-look .xhs-look-toggle.is-on {
+    background: var(--xhs-red);
+}
+
+@media (max-width: 768px) {
+    /* 末尾的折叠评论占位作为状态收起态入口；其它楼点头像 */
+    body.xhs.xhs-chat #chat .mes .mesAvatarWrapper[data-xhs-status-avatar="1"] {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body.xhs.xhs-chat #chat .mes .mesAvatarWrapper[data-xhs-status-avatar="1"]:active {
+        opacity: .76;
+    }
+
+    body.xhs.xhs-chat #chat .xhs-folded[data-xhs-status-entry="1"] {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body.xhs.xhs-chat #chat .xhs-folded[data-xhs-status-entry="1"]:active {
+        opacity: .68;
+    }
+
+    body.xhs #xhs-status-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        height: var(--xhs-vh, 100vh);
+        z-index: 2147483500;
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        color: #111;
+        font-family: var(--xhs-font, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif);
+        overflow: hidden;
+    }
+
+    body.xhs #xhs-status-overlay[hidden] {
+        display: none !important;
+    }
+
+    /* ---------- 头部：复用角色「编辑主页」的页面装饰 ---------- */
+
+    body.xhs #xhs-status-overlay .xhs-st-hero {
+        position: relative;
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        min-height: 336px;
+        padding: calc(34px + env(safe-area-inset-top, 0px)) 18px 16px;
+        overflow: hidden;
+        /* 没有背景图时用与角色主页一致的深灰渐变；有背景图时由行内 background-image 覆盖图片层 */
+        background: #575757 linear-gradient(155deg, #8d8d8d 0%, #626262 100%) center / cover no-repeat;
+        color: #fff;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-hero.has-bg::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.5) 100%);
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-hero > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-hero-main {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-avatar-btn {
+        position: relative;
+        flex: 0 0 auto;
+        width: 76px;
+        height: 76px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #e8e8e8;
+        color: #fff;
+        cursor: pointer;
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-avatar-btn:active {
+        transform: scale(.96);
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-avatar-btn img {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-avatar-ph {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.12);
+        color: #fff;
+        font-size: 28px;
+        line-height: 1;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-hero-text {
+        min-width: 0;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-name {
+        overflow: hidden;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-id {
+        margin-top: 3px;
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 12px;
+        line-height: 1.45;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-stats {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 18px;
+        margin-top: 18px;
+        color: rgba(255, 255, 255, 0.84);
+        font-size: 12px;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-stat {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 2px;
+        white-space: nowrap;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-stat b {
+        color: #fff;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-sig {
+        margin: 10px 0 0;
+        color: rgba(255, 255, 255, 0.94);
+        font-size: 13px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-tag {
+        padding: 1px 8px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.2);
+        color: rgba(255, 255, 255, 0.96);
+        font-size: 11px;
+        line-height: 1.7;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-mind {
+        margin-top: 8px;
+        color: rgba(255, 255, 255, 0.93);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-mind-text {
+        min-width: 0;
+        word-break: break-word;
+    }
+
+    /* ---------- 标签栏 / 评论区 / 底部诗句来源时间 ---------- */
+
+    body.xhs #xhs-status-overlay .xhs-st-tabs {
+        flex: 0 0 auto;
+        display: flex;
+        gap: 0;
+        padding: 0 6px;
+        border-top: 1px solid #f0f0f0;
+        border-bottom: 1px solid #f0f0f0;
+        background: #fff;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-tab {
+        position: relative;
+        flex: 1 1 0;
+        padding: 9px 0 11px;
+        color: #999;
+        font-size: 14px;
+        text-align: center;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-tab.is-active {
+        color: #111;
+        font-weight: 600;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-tab.is-active::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: 2px;
+        width: 20px;
+        height: 3px;
+        margin-left: -10px;
+        border-radius: 2px;
+        background: var(--xhs-red);
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 4px 14px calc(26px + env(safe-area-inset-bottom, 0px));
+        scrollbar-width: none;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-scroll::-webkit-scrollbar {
+        display: none;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-comment {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 0;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-c-avatar {
+        flex: 0 0 auto;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        object-fit: cover;
+        background: #eee;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-c-avatar.is-ph {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #f0f0f0;
+        color: #999;
+        font-size: 13px;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-comment-main {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-comment-name {
+        color: #999;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-comment-text {
+        margin: 4px 0 0;
+        color: #222;
+        font-size: 14px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-comment-text.is-empty {
+        color: #b3b3b3;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-heart {
+        flex: 0 0 auto;
+        margin-top: 21px;
+        color: #d6d6d6;
+        font-size: 15px;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-footer {
+        flex: 0 0 auto;
+        margin-left: 42px;
+        padding-top: 18px;
+        color: #9a9a9a;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-quote {
+        margin: 0 0 10px;
+        padding: 0 0 0 10px;
+        border-left: 3px solid #e0e0e0;
+        color: #888;
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    body.xhs #xhs-status-overlay .xhs-st-source,
+    body.xhs #xhs-status-overlay .xhs-st-time {
+        margin-top: 4px;
+        word-break: break-word;
+    }
+}

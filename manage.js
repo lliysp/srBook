@@ -2501,6 +2501,24 @@ function charProfileOf(id) {
     };
 }
 
+/** 状态主页复用「编辑主页」的页面装饰：UID / 数据 / 签名 / 性别年龄 / 背景图；不返回 IP。 */
+export async function getStatusProfile(id) {
+    const saved = id ? charProfileOf(id) : null;
+    const stats = saved?.stats || {};
+    const value = key => {
+        const number = Number(stats[key]);
+        return Number.isFinite(number) && number >= 0 ? Math.round(number) : 0;
+    };
+    return {
+        uid: saved?.uid || '',
+        stats: { follow: value('follow'), fans: value('fans'), likes: value('likes') },
+        sig: saved?.sig || '',
+        sex: saved?.sex || '',
+        age: saved?.age || '',
+        bg: id ? await idbGet(`bg:${id}`) : '',
+    };
+}
+
 async function openCharProfile(id) {
     if (!isMobile()) return;
     const node = ensureShell();
@@ -3468,7 +3486,7 @@ export function initManage(options = {}) {
     }
 }
 
-export { openPeople, openCharacters, closePeople, openNativeCharactersPanel, openNativePeoplePanel };
+export { openPeople, openCharacters, closePeople, openNativeCharactersPanel, openNativePeoplePanel, formatCount as formatStatusCount };
 
 /** 侧栏「当前 user」直接进自己的主页 */
 export function openPersonaProfile(id) {
