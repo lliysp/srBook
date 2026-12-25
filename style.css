@@ -6773,15 +6773,6 @@ body.xhs .bai-bai-toolkit-preset-drag-indicator::after {
         font-weight: 600;
     }
 
-    body.xhs #xhs-status-overlay .xhs-st-sig {
-        margin: 10px 0 0;
-        color: rgba(255, 255, 255, 0.94);
-        font-size: 13px;
-        line-height: 1.55;
-        white-space: pre-wrap;
-        word-break: break-word;
-    }
-
     body.xhs #xhs-status-overlay .xhs-st-tags {
         display: flex;
         flex-wrap: wrap;

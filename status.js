@@ -2,7 +2,7 @@
  * srBook · 尾部状态主页
  *
  * 读取 AI 回复里的 <wb-status>（也兼容 <sr-status> / <xhs-status>）JSON，
- * 渲染成小红书风的个人主页浮层。主页头部（背景 / UID / 数据 / 签名 / 性别年龄）
+ * 渲染成小红书风的个人主页浮层。主页头部（背景 / UID / 数据 / 状态）
  * 复用 srBook「编辑主页」的页面装饰；这里只补状态块带来的动态内容。
  *
  * 入口只有尾部：
@@ -268,7 +268,6 @@ export function initStatusBar(deps = {}) {
                     </div>
                 </div>
                 <div class="xhs-st-stats">${statsMarkup(p.stats)}</div>
-                ${p.sig ? `<p class="xhs-st-sig">${esc(p.sig)}</p>` : ''}
                 ${mind}
                 ${tags}
             </div>
